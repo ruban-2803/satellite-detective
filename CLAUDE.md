@@ -6,12 +6,14 @@ Read `docs/MILESTONES.md` and `docs/PROGRESS.md` first. Work on the first unfini
 
 ## Commands
 - Build without AI, no keys needed: `FORECAST_MODEL=none python build.py`
+- Quick checks, no keys needed: `python tests.py`
 - Look at it: `cd site && python -m http.server 8100`
 - Libraries: `pip install -r requirements.txt` (install CPU-only torch first, see `update.yml`)
 
 ## Rules
 - Small, focused changes. No rewrites without asking.
 - `site/` and `cache/` are generated. Never edit or commit them.
+- `data/cases.json` is written by the GitHub workflow, so run `git pull` before starting. Never edit it by hand.
 - Tokens only through `SATNOGS_TOKEN` and `HF_TOKEN` in the environment. Never in files, logs or the page.
 - All arithmetic stays in Python. The language model picks checks and writes conclusions, and `unsupported_numbers()` must keep guarding it.
 - One broken satellite must never stop the site from building.

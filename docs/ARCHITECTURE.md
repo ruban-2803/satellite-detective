@@ -21,18 +21,25 @@ The page is plain files. It never talks to SatNOGS or Hugging Face, so no key ca
 | `data.py` | Downloads, stores and decodes packets |
 | `ai.py` | Forecast, finding events, the detective's checks and loop |
 | `scout.py` | Finds live satellites worth adding |
+| `score.py` | Replays past days to see whether the AI forecast beats a simple average |
+| `notify.py` | Sends a Telegram message about new live events, once its secrets exist |
+| `tests.py` | Quick checks with stand-ins. No keys or downloads needed |
 | `web/` | The page. Copied into `site/` as it is |
-| `data/` | Recorded Quetzal-1 mission |
+| `data/quetzal1.csv.gz` | Recorded Quetzal-1 mission |
+| `data/cases.json` | Every past case. Written by the workflow, not by hand |
+| `data/marks.json` | Your judgement of past cases. Edited by hand |
 | `.github/workflows/update.yml` | The schedule: build and publish |
 | `.github/workflows/scout.yml` | The "Find satellites to watch" button |
 
 ## One build, step by step
-1. Bring back `cache/` from the last run: packets, solved cases and the forecast model.
+1. Bring back `cache/` from the last run: packets, forecast scores and the forecast model. Solved cases come from `data/cases.json`.
 2. For each satellite, download new packets and decode them with `satnogs-decoders`.
 3. Forecast the last 2 days without showing them to the model, then compare with what happened.
 4. Several readings in a row outside the likely range make an event.
 5. For a new event, the detective loops: pick a check, read the result, pick the next. It stops when a cause fits, or after 7 checks. Solved events are reused.
-6. Write `site/data/index.json` and one file per satellite, then publish.
+6. Measure the forecast on past days. This is repeated only when a new day of readings arrives.
+7. Write `site/data/index.json`, `score.json` and one file per satellite, then publish.
+8. Commit new cases to `data/cases.json`, and send a phone message if a live satellite has a new event.
 
 If a satellite fails, it is skipped and named in the satellite menu. If everything fails, the old site stays online.
 

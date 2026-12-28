@@ -9,7 +9,7 @@ Work from top to bottom. Tick a box only after seeing it work on the real link.
 ## 1. My link works on my phone
 Follow SETUP.md, Part 1.
 - [ ] The link opens on the phone and shows Quetzal-1
-- [ ] The page says `Forecast: chronos-3-mini`
+- [x] The page says `Forecast: chronos-3-mini`
 - [ ] A scheduled run has updated the page without me touching it
 
 ## 2. The AI detective is on
@@ -28,14 +28,14 @@ SETUP.md, Part 3.
 **This is the end goal. What follows makes it better.**
 
 ## 4. Can I trust it?
-- [ ] Forecast error compared with the simple average on the same days. If the AI is not better, change the model or drop it
-- [ ] 20 cases marked right, wrong or unclear by hand
+- [x] Forecast error compared with the simple average on the same days. If the AI is not better, change the model or drop it
+- [ ] 20 cases marked right, wrong or unclear by hand (in `data/marks.json`, see SETUP.md)
 - [ ] False alarms counted, and `sensitivity` tuned per satellite
-- [ ] The results shown on a "How good is it?" page
+- [x] The results shown on a "How good is it?" page
 
 ## 5. It tells me
-- [ ] Past cases kept in the repository and listed on the page
-- [ ] A phone message when a new event appears (a Telegram bot, sent from GitHub Actions)
+- [x] Past cases kept in the repository and listed on the page
+- [ ] A phone message when a new event appears (a Telegram bot, sent from GitHub Actions). The code is ready and needs two secrets, see SETUP.md
 
 ## 6. Control from the phone
 - [ ] A Refresh button on the page (a small Cloudflare Worker starts the GitHub run, so no key is in the page)

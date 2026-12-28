@@ -60,7 +60,10 @@ def _get(url, params=None, token=False):
         raise DataError("SatNOGS is limiting downloads for this satellite. Wait a while, or pick another one.")
     if not r.ok:
         raise DataError(f"SatNOGS answered with error {r.status_code}. Try again later.")
-    return r.json()
+    try:
+        return r.json()
+    except ValueError:  # a redirect or an error page
+        raise DataError("SatNOGS sent an answer this program does not understand. Try again later.")
 
 
 def _decoder_class(name):
@@ -119,6 +122,8 @@ def refresh(sat):
             added = con.total_changes - before
             new += added
             url, params = (page.get("next") if isinstance(page, dict) else None), None
+            if url and SATNOGS.startswith("https:"):
+                url = url.replace("http:", "https:", 1)  # never send the key unencrypted
             if not rows or not added or not url or urlparse(url).netloc != urlparse(SATNOGS).netloc:
                 break
             time.sleep(1.5)  # be gentle with a volunteer-run service

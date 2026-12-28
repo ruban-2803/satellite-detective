@@ -46,11 +46,30 @@ Done when the detective panel ends with "Investigated by DeepSeek..." instead of
 
 5. Commit. The site rebuilds by itself, then every 3 hours.
 
+### Judge a case
+The "How good is it?" page lists every past case with its id. To say whether the detective was right, edit `data/marks.json` on GitHub:
+
+```json
+{
+  "quetzal1/battery_voltage/2020-10-26": "right",
+  "quetzal1/state_charge/2020-10-26": "unclear"
+}
+```
+
+Use `right`, `wrong`, `unclear` or `false alarm`. The page counts them after the next build.
+
+### Optional: a phone message for new events
+1. In Telegram, write to **@BotFather**, send `/newbot`, and copy the token it gives you.
+2. Send any message to your new bot. Then write to **@userinfobot** to get your own id number.
+3. Add two repository secrets: `TELEGRAM_TOKEN` and `TELEGRAM_CHAT` (your id number).
+
+Only new events on live satellites send a message.
+
 ## Part 4: Create the Claude project
 
 1. On claude.ai open Projects, New project, and name it `Satellite Detective`.
 2. Choose "Set project instructions" and paste the text from `PROJECT-INSTRUCTIONS.md`.
-3. Add these files to the project's knowledge: every `.md` file, plus `build.py`, `ai.py`, `data.py`, `scout.py`, `web/index.html`, `watchlist.json`, `profiles.json` and both files from `.github/workflows`.
+3. Add these files to the project's knowledge: every `.md` file, plus `build.py`, `ai.py`, `data.py`, `scout.py`, `score.py`, `notify.py`, `web/index.html`, `web/score.html`, `watchlist.json`, `profiles.json` and both files from `.github/workflows`.
 4. Start a chat with: *"Read MILESTONES.md and PROGRESS.md. What is the next step?"*
 
 Files in the project do not update themselves. After a milestone, replace the ones that changed, always including `PROGRESS.md`.

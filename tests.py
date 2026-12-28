@@ -17,6 +17,7 @@ TMP = Path(tempfile.mkdtemp())
 data.CACHE = TMP
 build.SITE, build.CASES, build.KEPT, build.NEW, build.MARKED = (TMP / n for n in ("site", "cases.json", "kept.json", "new.json", "marks.json"))
 score.SCORES = TMP / "scores.json"
+real_get = data._get
 data.time.sleep = lambda s: None  # no pauses needed: nothing here talks to SatNOGS
 
 
@@ -86,6 +87,21 @@ def test_score_tells_better_from_worse():
         ai._predict = real
     assert good["result"] == "better" and good["ai"] == 0 and good["ai_in"] == 1
     assert bad["result"] == "worse" and bad["ai_in"] == 0
+
+
+def test_odd_answer_from_satnogs_is_a_clear_message():
+    class Page:
+        status_code, ok = 200, True
+        def json(self):
+            raise ValueError
+    real, data.requests.get = data.requests.get, lambda *args, **kwargs: Page()
+    try:
+        real_get("https://db.satnogs.org/api/telemetry/", token=True)
+        assert False, "should have raised"
+    except data.DataError as e:
+        assert "does not understand" in str(e)
+    finally:
+        data.requests.get = real
 
 
 def test_failed_forecast_uses_the_simple_average():
