@@ -1,0 +1,4 @@
+pandas>=2.2
+requests
+satnogs-decoders
+chronos-forecasting>=3.0

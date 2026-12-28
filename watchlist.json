@@ -1,0 +1,21 @@
+{
+  "satellites": [
+    {
+      "id": "quetzal1",
+      "name": "Quetzal-1 (recorded 2020)",
+      "step": "3h",
+      "moments": [
+        {"at": "2020-07-14T12:00", "label": "Battery sensors drop out"},
+        {"at": "2020-09-10T12:00", "label": "Ordinary day"},
+        {"at": "2020-10-27T12:00", "label": "Battery drain after a long silence"},
+        {"at": "2020-11-21T20:00", "label": "Last day heard"}
+      ],
+      "open_at": "2020-10-27T12:00"
+    }
+  ],
+  "history_days": 90,
+  "horizon_hours": 48,
+  "sensitivity": 2.5,
+  "forecast_signals": 6,
+  "max_ai_cases_per_run": 3
+}

@@ -1,0 +1,54 @@
+# Architecture
+
+```
+SatNOGS packets ─┐
+                 ├─► GitHub Actions, every 3 hours: python build.py ─► site/ ─► GitHub Pages ─► phone
+Quetzal-1 file ──┘        │                        │
+                          ▼                        ▼
+             Hugging Face forecaster      Hugging Face language model
+             (runs inside the build)      (called over the internet)
+```
+
+The page is plain files. It never talks to SatNOGS or Hugging Face, so no key can leak from it.
+
+## Files
+
+| File | Job |
+|---|---|
+| `watchlist.json` | **The settings.** Which satellites, how much history, how sensitive |
+| `profiles.json` | Readable names, units and roles for signals |
+| `build.py` | Runs everything and writes `site/` |
+| `data.py` | Downloads, stores and decodes packets |
+| `ai.py` | Forecast, finding events, the detective's checks and loop |
+| `scout.py` | Finds live satellites worth adding |
+| `web/` | The page. Copied into `site/` as it is |
+| `data/` | Recorded Quetzal-1 mission |
+| `.github/workflows/update.yml` | The schedule: build and publish |
+| `.github/workflows/scout.yml` | The "Find satellites to watch" button |
+
+## One build, step by step
+1. Bring back `cache/` from the last run: packets, solved cases and the forecast model.
+2. For each satellite, download new packets and decode them with `satnogs-decoders`.
+3. Forecast the last 2 days without showing them to the model, then compare with what happened.
+4. Several readings in a row outside the likely range make an event.
+5. For a new event, the detective loops: pick a check, read the result, pick the next. It stops when a cause fits, or after 7 checks. Solved events are reused.
+6. Write `site/data/index.json` and one file per satellite, then publish.
+
+If a satellite fails, it is skipped and named in the satellite menu. If everything fails, the old site stays online.
+
+## Settings in `watchlist.json`
+
+| Setting | Meaning |
+|---|---|
+| `id` | NORAD number, or `quetzal1` for the recording |
+| `step` (optional) | `1h`, `3h`, `6h` or `1D`. Chosen from the data if left out |
+| `forecast` (optional) | List of signal keys to forecast. The first is shown first |
+| `sensitivity` | Higher means fewer alarms. Can also be set per satellite |
+| `moments`, `open_at` | For recordings: the dates to replay, and the one to open on |
+| `history_days` | Days shown for live satellites |
+| `horizon_hours` | How far ahead to forecast |
+| `forecast_signals` | How many signals to forecast when `forecast` is left out |
+| `max_ai_cases_per_run` | Protects the free AI credit |
+
+## Adding a check for the detective
+In `ai.py`, add a method to `Case` that returns one or two sentences with the numbers already worked out, then one line in `CHECKS`.

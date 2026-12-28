@@ -1,0 +1,23 @@
+{
+  "quetzal1": {
+    "start_at": "2020-10-27T12:00",
+    "signals": {
+      "battery_voltage": {"label": "Battery voltage", "unit": "V", "role": "battery_voltage"},
+      "state_charge": {"label": "Battery charge", "unit": "%", "role": "battery_charge"},
+      "average_current": {"label": "Battery current (+ charging)", "unit": "mA", "role": "battery_current"},
+      "EPS_temperature": {"label": "Battery temperature", "unit": "°C", "role": "battery_temp"},
+      "state_health": {"label": "Battery health", "unit": "%", "role": "battery_health"},
+      "CH1_current": {"label": "Solar panel current", "unit": "mA", "role": "solar"},
+      "CH2_current": {"label": "Total power use", "unit": "mA", "role": "load"},
+      "HEATER_current": {"label": "Heater current", "unit": "mA", "role": "heater"},
+      "COMMS_current": {"label": "Radio current", "unit": "mA", "role": "radio"},
+      "PAYLOAD_current": {"label": "Camera current", "unit": "mA", "role": "load"},
+      "ADCS_temperature1": {"label": "Attitude board temperature", "unit": "°C", "role": "temp"},
+      "gyro_X": {"label": "Spin, X axis", "unit": "°/s", "role": "spin"},
+      "gyro_Y": {"label": "Spin, Y axis", "unit": "°/s", "role": "spin"},
+      "gyro_Z": {"label": "Spin, Z axis", "unit": "°/s", "role": "spin"},
+      "CDHS_reset": {"label": "Computer restarts (total)", "unit": "", "role": "reset"},
+      "battery_sensor_error": {"label": "Battery sensor errors", "unit": "", "role": "sensor_error"}
+    }
+  }
+}

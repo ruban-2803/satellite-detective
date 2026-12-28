@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Satellite Detective</title>
+<meta name="description" content="Satellite readings, what an AI expected, and why they differ.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="uPlot.min.css">
+<style>
+@font-face{font-family:Archivo;src:url(archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+:root{color-scheme:light;--bg:#e9edf3;--panel:#fff;--ink:#14202f;--soft:#56657a;--line:#d3dae4;--grid:#e6ebf1;--blue:#257de0;--band:rgba(37,125,224,.17);--odd:#c9302c;--heard:#8494a8;--silent:#f1ddb9;--hover:#eff3f8}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121924;--panel:#1a2331;--ink:#e8edf4;--soft:#9aa8bb;--line:#303c4e;--grid:#263142;--blue:#4b9bf0;--band:rgba(75,155,240,.22);--odd:#ff7a70;--heard:#7587a0;--silent:#4d4026;--hover:#222d3d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 Archivo,system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1480px;margin:0 auto;padding:18px 22px 40px}
+header{display:flex;align-items:end;gap:14px 28px;flex-wrap:wrap;margin-bottom:14px}
+.pick{position:relative}
+#satBtn{border:0;background:none;padding:0;font-size:34px;line-height:1.1;font-weight:650;font-stretch:82%;letter-spacing:-.01em;text-align:left}
+#satBtn::after{content:"";display:inline-block;width:9px;height:9px;border:solid var(--soft);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);margin:0 4px 7px 14px}
+.heard{color:var(--soft);margin:4px 0 0}
+.menu{position:absolute;z-index:20;top:calc(100% + 8px);left:0;width:min(360px,88vw);background:var(--panel);border:1px solid var(--line);box-shadow:0 14px 40px rgba(10,20,35,.22);padding:10px}
+.menu input{width:100%;padding:8px 10px;border:1px solid var(--line);background:var(--bg)}
+.menu .list{max-height:320px;overflow:auto;margin-top:8px}
+.menu button.opt{display:block;width:100%;border:0;background:none;text-align:left;padding:7px 10px}
+.menu button.opt:hover,.menu button.opt[aria-current=true]{background:var(--hover)}
+.menu p{margin:8px 10px 4px;color:var(--soft);font-size:14px}
+.btn{border:1px solid var(--line);background:var(--panel);padding:7px 14px}
+.btn:hover{background:var(--hover)}
+.strip{position:relative;background:var(--panel);padding:10px 16px 8px;margin-bottom:14px}
+.strip .bar{position:relative;height:40px;}
+.strip canvas{width:100%;height:100%;display:block}
+.pin{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--blue);pointer-events:none;margin-left:-1.5px}
+.strip .ends{display:flex;justify-content:space-between;gap:12px;color:var(--soft);font-size:13.5px;margin-top:4px}
+.strip b{color:var(--ink);font-weight:600}
+.body{display:grid;grid-template:"chart det" auto "more det" 1fr / minmax(0,1fr) 380px;gap:14px;align-items:start}
+main{display:contents}
+#chart{grid-area:chart;min-width:0}
+#more{grid-area:more;min-width:0}
+.det{grid-area:det}
+.panel{background:var(--panel);padding:16px 18px}
+.settings{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;margin-bottom:10px}
+.settings label{display:grid;gap:3px;font-size:13.5px;color:var(--soft)}
+.settings select{color:var(--ink);border:1px solid var(--line);background:var(--panel);padding:6px 8px;font-size:15px;max-width:260px}
+#signal{font-weight:600}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--soft);font-size:13.5px;margin:0 0 4px}
+.key span{display:inline-flex;align-items:center;gap:7px}
+.key i{width:18px;height:0;border-top:2px solid var(--ink)}
+.key i.fc{height:10px;border-top:0;background:linear-gradient(var(--blue),var(--blue)) center/100% 2px no-repeat,var(--band)}
+.key i.lt{border-top:2px dotted var(--soft)}
+.key i.od{width:9px;height:9px;border:0;border-radius:50%;background:var(--odd)}
+.key i.hd{width:16px;height:7px;border:0;background:var(--heard)}
+.plot{position:relative;touch-action:pan-y}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--panel);padding:7px 10px;font-size:13.5px;line-height:1.45;display:none;z-index:5;white-space:nowrap}
+.msg{padding:40px 10px;color:var(--soft);max-width:60ch}
+.source{color:var(--soft);font-size:13.5px;margin:6px 0 0}
+details{margin-top:8px;font-size:14px}
+summary{cursor:pointer;color:var(--soft)}
+.tbl{max-height:260px;overflow:auto;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:4px 10px;border-bottom:1px solid var(--grid);font-weight:400}
+th{color:var(--soft);position:sticky;top:0;background:var(--panel)}
+td:first-child,th:first-child{text-align:left}
+h2{font-size:19px;font-weight:650;font-stretch:88%;margin:0}
+.others{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px}
+.small{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:var(--panel);padding:10px 12px 4px;min-width:0}
+.card .top{display:flex;align-items:baseline;gap:8px}
+.card .top b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .val{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card .x{border:0;background:none;color:var(--soft);padding:0 4px;font-size:18px;line-height:1}
+.det .lead{margin:8px 0 14px}
+.det ol{list-style:none;margin:16px 0 0;padding:0}
+.det li{position:relative;padding:0 0 16px 34px}
+.det li::before{content:attr(data-n);position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;background:var(--bg);text-align:center;font-size:13px;line-height:22px;font-weight:600}
+.det li:not(:last-child)::after{content:"";position:absolute;left:10.5px;top:25px;bottom:3px;width:1px;background:var(--line)}
+.det li b{font-weight:600}
+.det li p{margin:2px 0 0;font-size:14px;color:var(--soft)}
+.det li p.why{color:var(--ink)}
+.verdict{border-top:3px solid var(--ink);padding-top:12px;margin-top:4px}
+.verdict h3{font-size:22px;line-height:1.2;font-weight:650;font-stretch:86%;margin:0 0 6px}
+.verdict p{margin:0 0 8px}
+.by{color:var(--soft);font-size:13.5px}
+[hidden]{display:none!important}
+.u-legend{display:none}
+@media (max-width:1050px){.body{grid-template:"chart" "det" "more" / minmax(0,1fr)}}
+@media (max-width:600px){.wrap{padding:14px 12px 30px}#satBtn{font-size:27px}.panel{padding:12px}}
+.mark{position:absolute;top:-5px;bottom:-5px;width:26px;margin-left:-13px;border:0;background:none;padding:0}
+.mark::before{content:"";position:absolute;left:11px;top:0;bottom:0;width:4px;background:var(--soft)}
+.mark:hover::before{background:var(--ink)}
+.mark[aria-pressed=true]::before{background:var(--blue)}
+.fine{color:var(--soft);font-size:13.5px;margin:22px 0 0;max-width:80ch}
+.fine a{color:inherit}
+.det .problem{color:var(--soft)}
+.others .menu{left:auto;right:0}
+@media (max-width:600px){.settings select{font-size:16px}.menu input{font-size:16px}.strip{padding:10px 12px 8px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="pick">
+      <button id="satBtn" aria-haspopup="true" aria-expanded="false">Loading</button>
+      <p class="heard" id="heard"></p>
+      <div class="menu" id="satMenu" hidden>
+        <input id="satFind" type="search" placeholder="Find a satellite" aria-label="Find a satellite">
+        <div class="list" id="satList"></div><p id="satNote"></p>
+      </div>
+    </div>
+  </header>
+
+  <div class="strip" id="strip" hidden>
+    <div class="bar" id="bar"><canvas id="mission"></canvas></div>
+    <div class="ends"><span id="first"></span><span id="whenText"></span><span id="last"></span></div>
+  </div>
+
+  <div class="body">
+    <main>
+      <section class="panel" id="chart">
+        <div class="settings" id="settings" hidden>
+          <label id="momentBox">Moment<select id="moment"></select></label>
+          <label>Signal<select id="signal"></select></label>
+          <label>Show<select id="days"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>
+        </div>
+        <p class="key" id="key" hidden><span><i></i>Actual</span><span><i class="fc"></i>Forecast and likely range</span><span id="laterKey"><i class="lt"></i>What happened next</span><span><i class="od"></i>Odd reading</span><span><i class="hd"></i>Satellite heard</span></p>
+        <div class="plot" id="plot"></div>
+        <p class="source" id="source"></p>
+        <details id="tblBox" hidden><summary>Show as a table</summary><div class="tbl" id="tbl"></div></details>
+      </section>
+      <div id="more" hidden><div class="others"><h2>Other signals</h2>
+        <div class="pick"><button class="btn" id="addBtn" aria-haspopup="true" aria-expanded="false">Choose signals</button>
+          <div class="menu" id="addMenu" hidden><div class="list" id="addList"></div></div></div>
+      </div>
+      <section class="small" id="small"></section></div>
+    </main>
+    <aside class="panel det" id="det" hidden aria-live="polite">
+      <h2>Detective</h2>
+      <p class="lead" id="lead"></p>
+      <div id="verdict"></div>
+      <ol id="steps"></ol>
+      <p class="by" id="by"></p>
+    </aside>
+  </div>
+  <p class="fine" id="credit"></p>
+</div>
+<script src="uPlot.iife.min.js"></script>
+<script>
+const $ = id => document.getElementById(id), css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const utc = (t, o) => new Date(t * 1e3).toLocaleString("en-GB", {timeZone: "UTC", ...o});
+const day = t => utc(t, {day: "numeric", month: "short", year: "numeric"}), dayTime = t => utc(t, {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+const fmt = v => v == null ? "none" : Math.abs(v) >= 100 ? v.toFixed(0) : +v.toFixed(2) + "";
+const unit = (v, s) => s.unit ? `${fmt(v)} ${s.unit}` : fmt(v);
+const ago = t => { const m = Math.max(0, Date.now() / 6e4 - t / 60), n = m < 90 ? [m, "minute"] : m < 2880 ? [m / 60, "hour"] : [m / 1440, "day"], k = Math.round(n[0]); return `${k} ${n[1]}${k === 1 ? "" : "s"} ago`; };
+let index, D, S = {}, V, plots = [], asked = 0;
+
+const load = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+const save = () => { try { localStorage.setItem("sat:" + D.id, JSON.stringify(S)); localStorage.setItem("sat", JSON.stringify({id: D.id})); } catch {} };
+const getJSON = async path => { const r = await fetch(path, {cache: "no-cache"}); if (!r.ok) throw new Error(`Could not load ${path} (error ${r.status}). Reload the page to try again.`); return r.json(); };
+const signal = k => D.signals.find(s => s.key === k), timeAt = i => D.start + i * D.step;
+
+/* ---- menus ---- */
+function menu(btn, box, onOpen) {
+  const set = open => { box.hidden = !open; btn.setAttribute("aria-expanded", open); if (open) onOpen(); };
+  btn.onclick = () => set(box.hidden);
+  document.addEventListener("pointerdown", e => { if (!box.hidden && !box.contains(e.target) && !btn.contains(e.target)) set(false); });
+  box.addEventListener("keydown", e => { if (e.key === "Escape") { set(false); btn.focus(); } });
+  return set;
+}
+const satOpen = menu($("satBtn"), $("satMenu"), () => { $("satFind").value = ""; listSats(); if (matchMedia("(hover:hover)").matches) $("satFind").focus(); });
+function listSats() {
+  const q = $("satFind").value.toLowerCase(), hits = index.satellites.filter(s => s.name.toLowerCase().includes(q) || s.id.includes(q));
+  $("satList").replaceChildren(...hits.map(s => { const b = el("button", {className: "opt", textContent: s.name, onclick: () => { satOpen(false); choose(s.id); }}); b.setAttribute("aria-current", s.id === D?.id); return b; }));
+  if (!hits.length) $("satList").append(el("p", {textContent: "No satellite with that name is on the watchlist."}));
+  $("satNote").textContent = index.failed.length ? "Not available in the last update: " + index.failed.map(f => `${f.name} (${f.why})`).join(" ") : "Add satellites in watchlist.json.";
+}
+$("satFind").oninput = listSats;
+menu($("addBtn"), $("addMenu"), () => $("addList").replaceChildren(...D.signals.filter(s => s.key !== S.signal && D.values[s.key]).map(s => {
+  const c = el("input", {type: "checkbox", checked: S.others.includes(s.key), style: "width:auto;margin-right:9px"});
+  c.onchange = () => { S.others = c.checked ? [...S.others, s.key] : S.others.filter(k => k !== s.key); draw(); };
+  return el("label", {className: "opt", style: "display:block;padding:7px 10px"}, c, s.label);
+})));
+
+/* ---- choosing ---- */
+async function choose(id) {
+  const mine = ++asked, d = await getJSON(`data/${id}.json`).catch(e => fail(e.message)); if (!d || mine !== asked) return;
+  D = d; S = {days: "14", signal: D.forecast[0], others: D.signals.map(s => s.key).filter(k => D.values[k]).slice(0, 7), ...load("sat:" + D.id)};
+  if (!D.forecast.includes(S.signal)) S.signal = D.forecast[0];
+  S.others = S.others.filter(k => signal(k) && D.values[k]);
+  if (D.live || !D.moments[S.moment]) S.moment = D.open;
+  $("satBtn").textContent = D.name;
+  $("heard").textContent = D.live ? `Last heard ${ago(D.last)}, page updated ${ago(index.built)}.${D.note ? " " + D.note + " Showing saved packets." : ""}` : `${D.packets.toLocaleString("en")} packets from a finished mission`;
+  $("moment").replaceChildren(...D.moments.map((m, i) => new Option(`${day(m.at)}: ${m.label}`, i))); $("momentBox").hidden = D.moments.length < 2;
+  $("signal").replaceChildren(...D.forecast.map(k => new Option(signal(k).label, k)));
+  $("signal").value = S.signal; $("days").value = S.days;
+  for (const x of ["strip", "settings", "key", "tblBox", "more", "det"]) $(x).hidden = false;
+  $("credit").replaceChildren(...(D.live ? ["Packets collected by SatNOGS volunteers, ", el("a", {href: "https://db.satnogs.org", textContent: "db.satnogs.org"}), ", CC BY-SA 4.0. "] : ["Data adapted from ", el("a", {href: "https://github.com/Quetzal-1-CubeSat-Team/quetzal1-telemetry", textContent: "Quetzal-1 CubeSat Team (2022), Quetzal-1 Telemetry"}), ", CC BY-SA 4.0. "]), "Verdicts are guesses from public data, not engineering advice. Times are in UTC.");
+  mission(); draw();
+}
+function fail(text) { plots.forEach(p => p.destroy()); plots = []; if (!D) $("satBtn").textContent = "Satellite Detective"; $("plot").replaceChildren(el("p", {className: "msg", textContent: text})); }
+$("signal").onchange = e => { S.signal = e.target.value; draw(); };
+$("days").onchange = e => { S.days = e.target.value; draw(); };
+$("moment").onchange = e => { S.moment = +e.target.value; draw(); };
+
+/* ---- mission strip: when was the satellite heard, and which moment are we looking at ---- */
+function mission() {
+  const c = $("mission"), r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight; c.width = w * r; c.height = h * r;
+  const g = c.getContext("2d"), a = D.first, b = Math.max(D.last, a + 1), top = Math.max(...D.daily), x = t => (t - a) / (b - a) * w; g.scale(r, r);
+  D.daily.forEach((n, i) => { const L = Math.max(0, x(D.first_day + i * 86400)), R = Math.min(w, x(D.first_day + (i + 1) * 86400)), H = n ? Math.max(3, Math.sqrt(n / top) * h) : h;
+    g.fillStyle = css(n ? "--heard" : "--silent"); g.fillRect(L, h - H, Math.max(1, R - L - (n && R - L > 3 ? 1 : 0)), H); });
+  $("first").textContent = day(a); $("last").textContent = day(b);
+  $("bar").querySelectorAll(".mark").forEach(m => m.remove());
+  D.moments.forEach((m, i) => { const k = el("button", {className: "mark", title: m.label, onclick: () => { S.moment = i; draw(); }}); k.setAttribute("aria-label", `${day(m.at)}: ${m.label}`); k.style.left = Math.min(100, Math.max(0, (m.at - a) / (b - a) * 100)) + "%"; $("bar").append(k); });
+}
+
+/* ---- charts ---- */
+const xAxis = () => ({stroke: css("--soft"), font: "13px Archivo", grid: {stroke: css("--grid"), width: 1}, ticks: {show: false}, space: 90, size: 30,
+  values: (u, v, _, __, inc) => v.map(t => utc(t, inc >= 86400 ? {day: "numeric", month: "short"} : {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}))});
+const yAxis = (size, space) => ({stroke: css("--soft"), font: "13px Archivo", grid: {stroke: css("--grid"), width: 1}, ticks: {show: false}, size, space, values: (_, t) => t.map(x => +x.toFixed(4) + "")});
+const utcDate = t => { const d = new Date(t * 1e3); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes()); };
+const sync = {key: "time", setSeries: false};
+const touch = u => u.over.addEventListener("touchmove", e => { const r = u.over.getBoundingClientRect(), t = e.touches[0]; u.setCursor({left: t.clientX - r.left, top: t.clientY - r.top}); }, {passive: true});
+function clear() { plots.forEach(p => p.destroy()); plots = []; for (const x of ["plot", "small", "tbl", "steps", "verdict"]) $(x).replaceChildren(); $("source").textContent = $("by").textContent = ""; }
+function draw() {
+  save(); clear();
+  const m = D.moments[S.moment], f = m.forecasts[S.signal], s = signal(S.signal);
+  $("moment").value = S.moment; $("whenText").replaceChildren("Viewing ", el("b", {textContent: D.live ? "the latest" : day(m.at)}));
+  $("bar").querySelectorAll(".mark").forEach((k, i) => k.setAttribute("aria-pressed", i === S.moment));
+  const now = f.problem ? Math.min(D.count - 1, Math.floor((m.at - D.start) / D.step)) : f.now, end = f.problem ? now : Math.min(D.count - 1, f.from + f.mid.length - 1), from = Math.max(0, now - Math.round(+S.days * 86400 / D.step));
+  const cut = a => a.slice(from, end + 1), place = a => { const o = Array(end - from + 1).fill(null); if (!f.problem) a.forEach((v, i) => { const j = f.from + i - from; if (j >= 0 && j < o.length) o[j] = v; }); return o; };
+  const all = cut(D.values[S.signal] || []), n = now - from;
+  V = {times: all.map((_, i) => timeAt(from + i)), n, from, now, end, f, actual: all.map((v, i) => i <= n ? v : null), later: all.map((v, i) => i >= n ? v : null), low: place(f.low || []), mid: place(f.mid || []), high: place(f.high || []), heard: cut(D.heard), odd: new Set((f.odd || []).map(i => i - from))};
+  $("laterKey").hidden = V.later.filter(x => x != null).length < 2;
+  mainChart(); smallCharts(); table(); detective();
+  const span = {3600: "1 hour", 10800: "3 hours", 21600: "6 hours", 86400: "1 day"}[D.step];
+  $("source").textContent = f.problem ? f.problem : `Forecast: ${f.by}${f.why ? " (" + f.why + ")" : ""}. Each point covers ${span}.`;
+}
+function mainChart() {
+  const v = V, s = signal(S.signal), tip = el("div", {className: "tip"}), start = v.f.problem ? null : v.f.from - v.from;
+  const hooks = {
+    drawClear: [u => { const g = u.ctx, r = devicePixelRatio, {left, top, width, height} = u.bbox, x = t => u.valToPos(t, "x", true); g.save(); g.beginPath(); g.rect(left, top, width, height); g.clip();
+      const w = v.times.length > 1 ? x(v.times[1]) - x(v.times[0]) : width; g.fillStyle = css("--heard"); v.heard.forEach((n, i) => { if (n) g.fillRect(x(v.times[i]), top + height - 7 * r, w + .5, 7 * r); });
+      g.strokeStyle = g.fillStyle = css("--soft"); g.lineWidth = r; g.font = `${12.5 * r}px Archivo`; g.textBaseline = "top";
+      const line = (i, label, right) => { const X = Math.round(x(v.times[i])); g.beginPath(); g.moveTo(X, top); g.lineTo(X, top + height); g.stroke(); g.textAlign = right ? "right" : "left"; g.fillText(label, X + (right ? -6 : 6) * r, top + 4 * r); };
+      line(v.n, D.live ? "Latest" : "Now", v.end === v.now); if (start != null && start >= 0) { g.setLineDash([3 * r, 4 * r]); line(start, "Forecast starts", true); } g.restore(); }],
+    draw: [u => { const g = u.ctx, r = devicePixelRatio; v.odd.forEach(i => { if (v.actual[i] == null) return; g.beginPath(); g.arc(u.valToPos(v.times[i], "x", true), u.valToPos(v.actual[i], "y", true), 4.5 * r, 0, 7); g.fillStyle = css("--odd"); g.fill(); g.lineWidth = 2 * r; g.strokeStyle = css("--panel"); g.stroke(); }); }],
+    setCursor: [u => { const i = u.cursor.idx; if (i == null || u.cursor.left < 0) return tip.style.display = "none";
+      const got = v.actual[i] ?? v.later[i], rows = [dayTime(v.times[i]) + " UTC", got == null ? (i > v.n && D.live ? "Not yet" : "Not heard") : "Actual " + unit(got, s)]; if (v.mid[i] != null) rows.push("Forecast " + unit(v.mid[i], s), `Likely ${fmt(v.low[i])} to ${unit(v.high[i], s)}`); if (v.odd.has(i)) rows.push("Odd reading");
+      tip.replaceChildren(...rows.map(t => el("div", {textContent: t}))); tip.style.display = "block"; const L = u.over.offsetLeft + u.cursor.left, W = $("plot").clientWidth; tip.style.left = Math.max(0, L + tip.offsetWidth + 20 > W ? L - tip.offsetWidth - 14 : L + 14) + "px"; tip.style.top = Math.max(0, u.cursor.top - 20) + "px"; }]};
+  const u = new uPlot({width: $("plot").clientWidth, height: innerWidth < 600 ? 300 : 380, tzDate: utcDate, cursor: {sync, points: {size: 7}, drag: {x: false, y: false}}, hooks, scales: {y: {range: (_, a, b) => { if (a == null) return [0, 1]; const p = (b - a || Math.abs(b) || 1); return [a - p * .13, b + p * .16]; }}},
+    axes: [xAxis(), yAxis(52, 34)],
+    series: [{}, {stroke: "transparent", points: {show: false}}, {stroke: "transparent", points: {show: false}}, {stroke: css("--blue"), width: 2, points: {show: false}},
+      {stroke: css("--soft"), width: 2, dash: [2, 4], points: {show: false}}, {stroke: css("--ink"), width: 2, points: {show: (_, __, a, b) => b - a < 60, size: 4, fill: css("--ink")}}],
+    bands: [{series: [2, 1], fill: css("--band")}]}, [v.times, v.low, v.high, v.mid, v.later, v.actual], $("plot"));
+  $("plot").append(tip); plots.push(u); touch(u); u.root.setAttribute("role", "img"); u.root.setAttribute("aria-label", `${s.label} with forecast. A table follows below.`);
+}
+function smallCharts() {
+  if (!S.others.length) $("small").append(el("p", {className: "msg", style: "padding:6px 0", textContent: "Choose signals to compare them here."}));
+  for (const k of S.others.filter(k => k !== S.signal)) { const s = signal(k), d = D.values[k].slice(V.from, V.end + 1).map((x, i) => i <= V.n ? x : null), last = d.findLast(x => x != null), val = el("span", {className: "val", textContent: unit(last, s)});
+    const box = el("div"), x = el("button", {className: "x", textContent: "×", onclick: () => { S.others = S.others.filter(o => o !== k); draw(); }}); x.setAttribute("aria-label", "Remove " + s.label);
+    $("small").append(el("div", {className: "card"}, el("div", {className: "top"}, el("b", {textContent: s.label, title: s.label}), val, x), box));
+    const u = new uPlot({width: box.clientWidth, height: 116, tzDate: utcDate, cursor: {sync, points: {size: 6}, drag: {x: false, y: false}}, axes: [{...xAxis(), space: 110}, yAxis(46, 24)],
+      hooks: {setCursor: [u => { const i = u.cursor.idx, on = i != null && u.cursor.left >= 0; val.textContent = on && d[i] == null ? "Not heard" : unit(on ? d[i] : last, s); }],
+        drawClear: [u => { const e = V.f.event; if (!e) return; const g = u.ctx, a = u.valToPos(timeAt(e.start), "x", true), b = u.valToPos(timeAt(e.end), "x", true); g.save(); g.globalAlpha = .13; g.fillStyle = css("--odd"); g.fillRect(a, u.bbox.top, Math.max(2, b - a), u.bbox.height); g.restore(); }]},
+      scales: {y: {range: (_, a, b) => { if (a == null) return [0, 1]; const p = (b - a || Math.abs(b) * .2 || 1) * .1; return [a - p, b + p]; }}}, series: [{}, {stroke: css("--ink"), width: 1.5, points: {show: false}}]}, [V.times, d], box); plots.push(u); touch(u); }
+}
+function table() { if (!$("tblBox").open || !V) return; const rows = V.times.map((t, i) => [t, V.actual[i] ?? V.later[i], V.low[i], V.mid[i], V.high[i]]).filter(r => r[1] != null || r[3] != null).reverse();
+  $("tbl").replaceChildren(el("table", {}, el("tr", {}, ...["Time (UTC)", "Actual", "Low", "Forecast", "High"].map(t => el("th", {textContent: t}))), ...rows.map(r => el("tr", {}, ...r.map((c, i) => el("td", {textContent: i ? (c == null ? "" : fmt(c)) : dayTime(c)})))))); }
+$("tblBox").ontoggle = table;
+
+/* ---- detective ---- */
+function detective() {
+  const f = V.f, s = signal(S.signal), e = f.event, c = f.case;
+  if (f.problem) return $("lead").textContent = "There is no forecast to compare with here.";
+  if (!e) {
+    const other = D.forecast.filter(k => D.moments[S.moment].forecasts[k].event);
+    $("lead").textContent = (f.odd.length ? `${f.odd.length} odd ${f.odd.length > 1 ? "readings" : "reading"}, but not enough in a row to call it an event.` : `${s.label} matches the forecast here.`) + (other.length ? " Something odd was found in: " + other.map(k => signal(k).label).join(", ") + "." : " No other forecast signal looks odd either.");
+    return; }
+  $("lead").textContent = `From ${dayTime(timeAt(e.start))} UTC, ${s.label.toLowerCase()} did not match the forecast. It read ${unit(e.actual, s)}, and the forecast expected ${unit(e.expected, s)}.`;
+  const v = c.verdict; $("verdict").append(el("div", {className: "verdict"}, el("h3", {textContent: v.cause}), el("p", {textContent: v.explanation}), ...(v.next ? [el("p", {textContent: "Look at next: " + v.next})] : []),
+    el("p", {className: "by", textContent: `Confidence: ${v.confidence}. Based on ${v.evidence.length > 1 ? "steps" : "step"} ${v.evidence.join(", ")}.`})));
+  c.steps.forEach((t, i) => { const li = el("li", {}, el("b", {textContent: t.title})); li.dataset.n = i + 1; if (t.why) li.append(el("p", {className: "why", textContent: t.why})); li.append(el("p", {textContent: t.finding})); $("steps").append(li); });
+  $("by").textContent = (c.note ? c.note + " " : "") + (c.ai ? `Investigated by ${c.by}. This is an AI's best guess, not proof.` : "Investigated with fixed rules, not AI.");
+}
+
+let timer, width = innerWidth; addEventListener("resize", () => { if (innerWidth === width) return; width = innerWidth; clearTimeout(timer); timer = setTimeout(() => D && (mission(), draw()), 150); });
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change", () => D && (mission(), draw()));
+(async () => {
+  try { index = await getJSON("data/index.json"); await document.fonts.load("13px Archivo"); await choose((index.satellites.find(s => s.id === load("sat").id) || index.satellites.find(s => s.live) || index.satellites[0]).id); }
+  catch (e) { fail(e.message); }
+})();
+</script>
+</body>
+</html>
