@@ -5,9 +5,14 @@ import pandas as pd
 
 import data  # first: it reads .env when there is one
 import ai
+import score
 
 ROOT, SITE = data.ROOT, data.ROOT / "site"
-CASES = data.CACHE / "cases.json"
+KEPT = ROOT / "data" / "cases.json"  # past cases, committed by the GitHub workflow
+CASES = KEPT if os.getenv("GITHUB_ACTIONS") else data.CACHE / "cases.json"  # a build on a computer leaves the kept ones alone
+NEW = data.CACHE / "new_cases.json"  # read by notify.py
+MARKED = ROOT / "data" / "marks.json"
+MARKS = ("right", "wrong", "unclear", "false alarm")
 CONFIG = json.loads((ROOT / "watchlist.json").read_text())
 
 
@@ -42,8 +47,32 @@ def solve(sat, channel, event, step, saved, budget):
         ai.LLM_KEY = key_backup
     start, verdict = steps[0], next(s for s in steps if s["type"] == "verdict")
     saved[key] = {"ai": verdict["ai"], "by": start["by"] if verdict["ai"] else "Fixed rules, not AI", "verdict": verdict,
-                  "steps": [s for s in steps if s["type"] == "step"], "note": next((s["text"] for s in steps if s["type"] == "note"), "")}
+                  "steps": [s for s in steps if s["type"] == "step"], "note": next((s["text"] for s in steps if s["type"] == "note"), ""),
+                  "actual": float(f"{event['actual']:.4g}"), "expected": float(f"{event['expected']:.4g}")}
     return saved[key]
+
+
+def read_marks():
+    """Marks a person gave, and what is wrong with the file, if anything. It is edited by hand, so a typo must not stop the build."""
+    try:
+        marks = {k: str(v).strip().lower() for k, v in json.loads(MARKED.read_text()).items()}
+    except (OSError, ValueError, AttributeError):
+        return {}, "data/marks.json could not be read, so no marks are shown. Check its commas and quotes."
+    bad = [k for k, v in marks.items() if v not in MARKS]
+    return marks, f"Not understood in data/marks.json: {', '.join(bad)}. Use {', '.join(MARKS)}." if bad else ""
+
+
+def past_cases(saved, names, marks):
+    """Cases ready for the page, newest first."""
+    out = []
+    for key, c in saved.items():
+        sat, channel, start = key.split("|")
+        name = f"{sat}/{channel}/{start[:10]}"
+        p = data.PROFILES.get(sat, {}).get("signals", {}).get(channel, {})
+        out.append({"id": name, "sat": names.get(sat, sat), "signal": p.get("label", channel.replace("_", " ").strip().capitalize()), "unit": p.get("unit", ""),
+                    "start": int(pd.Timestamp(start).timestamp()), "actual": c["actual"], "expected": c["expected"], "cause": c["verdict"]["cause"],
+                    "confidence": c["verdict"]["confidence"], "ai": c["ai"], "mark": marks.get(name, "") if marks.get(name) in MARKS else ""})
+    return sorted(out, key=lambda c: -c["start"])
 
 
 def build_satellite(entry, saved, budget):
@@ -114,7 +143,8 @@ def main():
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(ROOT / "web", out)
     (out / "data").mkdir()
-    saved = json.loads(CASES.read_text()) if CASES.exists() else {}
+    saved = next((json.loads(p.read_text()) for p in (CASES, KEPT) if p.exists()), {})
+    known, scores = set(saved), []
     budget, listed, failed = {"left": CONFIG["max_ai_cases_per_run"]}, [], []
     for entry in CONFIG["satellites"]:
         entry["id"] = str(entry["id"])
@@ -134,10 +164,18 @@ def main():
         for m in result["moments"]:
             cases = [f"{c}: {f['case']['verdict']['cause']}" for c, f in m["forecasts"].items() if f.get("case")]
             print(f"  {m['label']}: {'; '.join(cases) or 'nothing odd'}")
+        try:
+            scores.append(score.measure(result, CONFIG["horizon_hours"]))
+        except Exception as e:  # the score is an extra, the site matters more
+            print(f"  not scored: {type(e).__name__}: {e}")
     if not listed:
         sys.exit("No satellite could be built, so the old site stays online.")
     (out / "data" / "index.json").write_text(json.dumps({"built": int(pd.Timestamp.now("UTC").timestamp()), "satellites": listed, "failed": failed}))
-    CASES.write_text(json.dumps(saved))
+    names, (marks, problem) = {s["id"]: s["name"] for s in listed}, read_marks()
+    (out / "data" / "score.json").write_text(json.dumps({"forecast": scores, "cases": past_cases(saved, names, marks), "problem": problem}))
+    CASES.write_text(json.dumps(saved, indent=1, ensure_ascii=False) + "\n")
+    live = {s["id"] for s in listed if s["live"]}
+    NEW.write_text(json.dumps(past_cases({k: c for k, c in saved.items() if k not in known and k.split("|")[0] in live}, names, marks)))
     shutil.rmtree(SITE, ignore_errors=True)
     out.rename(SITE)
     print(f"Done: {len(listed)} satellite(s) in site/")

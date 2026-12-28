@@ -9,7 +9,7 @@ on:
     paths-ignore: ["docs/**", "*.md"]
 
 permissions:
-  contents: read
+  contents: write   # to keep past cases in data/cases.json
   pages: write
   id-token: write
 
@@ -57,3 +57,20 @@ jobs:
       - name: Publish
         id: deploy
         uses: actions/deploy-pages@v5
+
+      - name: Keep new cases in the repository
+        run: |
+          [ -f data/cases.json ] || exit 0
+          git add data/cases.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Save new cases"
+          git pull --rebase
+          git push
+      - name: Send a phone message about new events
+        continue-on-error: true
+        run: python notify.py
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}

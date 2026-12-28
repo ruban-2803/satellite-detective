@@ -94,7 +94,7 @@ h2{font-size:19px;font-weight:650;font-stretch:88%;margin:0}
 .mark::before{content:"";position:absolute;left:11px;top:0;bottom:0;width:4px;background:var(--soft)}
 .mark:hover::before{background:var(--ink)}
 .mark[aria-pressed=true]::before{background:var(--blue)}
-.fine{color:var(--soft);font-size:13.5px;margin:22px 0 0;max-width:80ch}
+.fine{color:var(--soft);font-size:13.5px;margin:22px 0 0;max-width:80ch}.fine+.fine{margin-top:8px}
 .fine a{color:inherit}
 .det .problem{color:var(--soft)}
 .others .menu{left:auto;right:0}
@@ -146,6 +146,7 @@ h2{font-size:19px;font-weight:650;font-stretch:88%;margin:0}
       <p class="by" id="by"></p>
     </aside>
   </div>
+  <p class="fine"><a href="score.html">How good is it? Forecast check and past cases</a></p>
   <p class="fine" id="credit"></p>
 </div>
 <script src="uPlot.iife.min.js"></script>

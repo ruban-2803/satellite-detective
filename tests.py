@@ -10,10 +10,13 @@ import pandas as pd
 import data
 import ai
 import build
+import notify
+import score
 
 TMP = Path(tempfile.mkdtemp())
 data.CACHE = TMP
-build.SITE, build.CASES = TMP / "site", TMP / "cases.json"
+build.SITE, build.CASES, build.KEPT, build.NEW, build.MARKED = (TMP / n for n in ("site", "cases.json", "kept.json", "new.json", "marks.json"))
+score.SCORES = TMP / "scores.json"
 data.time.sleep = lambda s: None  # no pauses needed: nothing here talks to SatNOGS
 
 
@@ -52,6 +55,37 @@ def test_live_satellite_builds_and_broken_one_is_skipped():
     page = json.loads((build.SITE / "data" / "1.json").read_text())
     assert page["live"] and page["packets"] == 960 and "callsign" not in [s["key"] for s in page["signals"]]
     assert page["moments"][0]["forecasts"]["batt_volt"]["case"]["verdict"]["cause"]
+    new = json.loads(build.NEW.read_text())
+    assert [c["signal"] for c in new] == ["Batt volt"] and "Testsat: batt volt read" in notify.message(new)
+    build.MARKED.write_text(json.dumps({new[0]["id"]: "False alarm"}))
+    build.main()
+    scores = json.loads((build.SITE / "data" / "score.json").read_text())
+    assert json.loads(build.NEW.read_text()) == [], "the same event must not be reported twice"
+    assert scores["cases"][0]["mark"] == "false alarm" and scores["problem"] == ""
+
+
+def test_typo_in_marks_does_not_stop_the_build():
+    build.MARKED.write_text('{"a": "right",}')
+    assert build.read_marks()[0] == {} and "could not be read" in build.read_marks()[1]
+    build.MARKED.write_text('{"a": "rihgt"}')
+    assert "Not understood" in build.read_marks()[1]
+
+
+def test_score_tells_better_from_worse():
+    series = data.table("quetzal1")["battery_voltage"].dropna()
+    real, truth = ai._predict, ai.grid(series, "3h", series.index[0], series.index[-1])
+    def oracle(pipe, past, n, step, off=0):
+        mid = truth.reindex(pd.date_range(past.index[-1], periods=n + 1, freq=step)[1:]) + off
+        return pd.DataFrame({"low": mid - .01, "mid": mid, "high": mid + .01})
+    try:
+        ai._predict = oracle
+        good = score.compare(None, series, "3h", 16)
+        ai._predict = lambda *args: oracle(*args, off=5)
+        bad = score.compare(None, series, "3h", 16)
+    finally:
+        ai._predict = real
+    assert good["result"] == "better" and good["ai"] == 0 and good["ai_in"] == 1
+    assert bad["result"] == "worse" and bad["ai_in"] == 0
 
 
 def test_failed_forecast_uses_the_simple_average():
