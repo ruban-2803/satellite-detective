@@ -1,0 +1,102 @@
+{
+ "quetzal1|battery_voltage|2020-10-26T06:00:00": {
+  "ai": false,
+  "by": "Fixed rules, not AI",
+  "verdict": {
+   "type": "verdict",
+   "cause": "Battery ran down while the satellite was silent",
+   "explanation": "The first readings after a long silence are already low, so the drain happened while nobody could hear it. The data cannot show what caused it.",
+   "confidence": "medium",
+   "ai": false,
+   "evidence": [
+    1,
+    2,
+    3
+   ],
+   "next": ""
+  },
+  "steps": [
+   {
+    "type": "step",
+    "n": 1,
+    "title": "Is it a bad reading?",
+    "finding": "176 separate readings in the event, with 29 different values. Several readings agree and vary naturally, so this does not look like one bad packet. Battery sensor error codes in 36% of packets, against 16% before (already removed from the readings).",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 2,
+    "title": "Was the satellite silent beforehand?",
+    "finding": "Longest silence in the ten days up to and during the event: 141 hours, ending 26 Oct 07:49 UTC. 99% of gaps are shorter than 1.55 hours. That is unusually long: the satellite was not heard at all, so whatever happened may have started then.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 3,
+    "title": "What else changed?",
+    "finding": "Changed most, measured against each signal's usual spread: Battery charge down 18.8x, Solar panel current up 5.98x, Spin, Z axis up 2.67x, Battery current (+ charging) up 2.44x, Battery health down 1.78x. Stayed normal: Attitude board temperature, Battery temperature, Total power use, Spin, Y axis, Spin, X axis, Heater current, Radio current, Camera current.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 4,
+    "title": "Has this happened before?",
+    "finding": "Never before: Battery voltage had not reached 3.77 in 2217 earlier hours of data.",
+    "why": ""
+   }
+  ],
+  "note": "",
+  "actual": 3.775,
+  "expected": 4.239
+ },
+ "quetzal1|state_charge|2020-10-26T06:00:00": {
+  "ai": false,
+  "by": "Fixed rules, not AI",
+  "verdict": {
+   "type": "verdict",
+   "cause": "Battery ran down while the satellite was silent",
+   "explanation": "The first readings after a long silence are already low, so the drain happened while nobody could hear it. The data cannot show what caused it.",
+   "confidence": "medium",
+   "ai": false,
+   "evidence": [
+    1,
+    2,
+    3
+   ],
+   "next": ""
+  },
+  "steps": [
+   {
+    "type": "step",
+    "n": 1,
+    "title": "Is it a bad reading?",
+    "finding": "260 separate readings in the event, with 40 different values. Several readings agree and vary naturally, so this does not look like one bad packet. Battery sensor error codes in 33% of packets, against 16% before (already removed from the readings).",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 2,
+    "title": "Was the satellite silent beforehand?",
+    "finding": "Longest silence in the ten days up to and during the event: 141 hours, ending 26 Oct 07:49 UTC. 99% of gaps are shorter than 1.55 hours. That is unusually long: the satellite was not heard at all, so whatever happened may have started then.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 3,
+    "title": "What else changed?",
+    "finding": "Changed most, measured against each signal's usual spread: Heater current up 19.8x, Total power use up 9.91x, Solar panel current up 6.27x, Battery voltage down 6.07x, Spin, Z axis up 2.67x, Battery current (+ charging) up 2.44x, Attitude board temperature down 2.02x, Battery health down 1.78x. Stayed normal: Spin, Y axis, Spin, X axis, Radio current, Camera current.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 4,
+    "title": "Has this happened before?",
+    "finding": "Seen before: it reached this level in 5 of 2217 earlier hours, on 3 different days, last on 21 Jun 2020.",
+    "why": ""
+   }
+  ],
+  "note": "",
+  "actual": 1.0,
+  "expected": 100.0
+ }
+}
