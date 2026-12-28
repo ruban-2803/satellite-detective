@@ -66,6 +66,14 @@ def _baseline(ctx, n):
     return pd.DataFrame(rows, index=idx, columns=["low", "mid", "high"])
 
 
+def _predict(pipe, ctx, n, step):
+    df = pd.DataFrame({"item_id": "x", "timestamp": ctx.index, "target": ctx.values.astype(float)})
+    with _lock, warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        out = pipe.predict_df(df, prediction_length=n, quantile_levels=[0.1, 0.5, 0.9], freq=step.lower() if step != "1D" else "D")
+    return out.set_index("timestamp")[["0.1", "0.5", "0.9"]].set_axis(["low", "mid", "high"], axis=1)
+
+
 @lru_cache(maxsize=64)
 def forecast(sat, channel, asof, step, horizon_h, _version):
     """Two forecasts: one over the last few days (to compare with reality), one into the future."""
@@ -79,15 +87,12 @@ def forecast(sat, channel, asof, step, horizon_h, _version):
     pipe, why = forecaster()
     if pipe is None:
         return {"by": "Simple average, not AI", "why": why, "check": _baseline(past, n), "ahead": _baseline(full, n)}
-    df = pd.concat([pd.DataFrame({"item_id": k, "timestamp": s.index, "target": s.values.astype(float)})
-                    for k, s in (("check", past), ("ahead", full))])
-    with _lock, warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        # Separate runs per item: the "check" forecast must not see the days it is judged on.
-        parts = {k: pipe.predict_df(g, prediction_length=n, quantile_levels=[0.1, 0.5, 0.9], freq=step.lower() if step != "1D" else "D")
-                 for k, g in df.groupby("item_id")}
-    tidy = {k: p.set_index("timestamp")[["0.1", "0.5", "0.9"]].set_axis(["low", "mid", "high"], axis=1) for k, p in parts.items()}
-    return {"by": FORECAST_MODEL.split("/")[-1], "why": "", **tidy}
+    try:
+        # Separate runs: the "check" forecast must not see the days it is judged on.
+        return {"by": FORECAST_MODEL.split("/")[-1], "why": "", "check": _predict(pipe, past, n, step), "ahead": _predict(pipe, full, n, step)}
+    except Exception as e:  # a model problem must not cost us the whole satellite
+        print(f"  {channel}: forecast failed, using the simple average ({type(e).__name__}: {e})")
+        return {"by": "Simple average, not AI", "why": f"the AI forecast failed ({type(e).__name__})", "check": _baseline(past, n), "ahead": _baseline(full, n)}
 
 
 def surprises(actual, band, usual, sensitivity):
@@ -227,10 +232,10 @@ def parse(text):
     return None
 
 
-def unsupported_numbers(verdict, findings):
-    """Numbers in the verdict that no check produced."""
+def unsupported_numbers(verdict, findings, fields=("cause", "explanation", "next")):
+    """Numbers in the model's text that no check produced. Digits inside a name, like CH1, do not count."""
     known = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", findings)]
-    said = re.findall(r"\d+(?:\.\d+)?", f"{verdict.get('cause', '')} {verdict.get('explanation', '')}")
+    said = re.findall(r"(?<![A-Za-z_\d])\d+(?:\.\d+)?", " ".join(str(verdict.get(k, "")) for k in fields))
     return [x for x in said if not any(abs(float(x) - k) <= 0.02 * max(abs(k), 0.01) for k in known)]
 
 
@@ -323,8 +328,10 @@ def investigate(sat, channel, event, step):
                 if problem:
                     messages.append({"role": "user", "content": problem})
                     continue
+                # The reason is shown on the page too, so drop it if it contains a number no check produced.
+                why = "" if unsupported_numbers(move, opening + " ".join(f[2] for f in findings), ["why"]) else str(move.get("why", ""))
                 step_out = run(move["check"], move.get("signal") if move["check"] == "compare" else None)
-                yield {**step_out, "why": str(move.get("why", ""))}
+                yield {**step_out, "why": why}
                 messages.append({"role": "user", "content": f"Step {step_out['n']} result: {step_out['finding']}"})
             note = "The language model did not reach a valid conclusion"
         except Exception as e:

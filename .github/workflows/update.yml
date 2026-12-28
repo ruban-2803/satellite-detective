@@ -1,0 +1,59 @@
+name: Update the website
+
+on:
+  schedule:
+    - cron: "23 */3 * * *"   # every 3 hours, UTC. GitHub may start it late.
+  workflow_dispatch:          # the "Run workflow" button
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "*.md"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install libraries
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+
+      - name: Bring back saved packets, cases and the AI model
+        uses: actions/cache@v6
+        with:
+          path: |
+            cache
+            ~/.cache/huggingface
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: state-
+
+      - name: Build the website
+        run: python build.py
+        env:
+          SATNOGS_TOKEN: ${{ secrets.SATNOGS_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - name: Publish
+        id: deploy
+        uses: actions/deploy-pages@v5

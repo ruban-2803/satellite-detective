@@ -88,7 +88,7 @@ def satellites():
             names = [t.get("decoder", "") for t in s.get("telemetries") or []]
             names = [n for n in names if n and _decoder_class(n)]
             # SatNOGS blocks downloads for satellites breaking frequency rules.
-            if s.get("status") == "alive" and names and s.get("norad_cat_id") and not s.get("is_frequency_violator"):
+            if s.get("status") == "in orbit" and names and s.get("norad_cat_id") and not s.get("is_frequency_violator"):
                 out.append({"id": str(s["norad_cat_id"]), "name": s["name"], "live": True, "decoders": names})
     out[1:] = sorted(out[1:], key=lambda s: s["name"].lower())
     return out, note

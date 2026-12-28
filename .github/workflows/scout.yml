@@ -1,0 +1,30 @@
+name: Find satellites to watch
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: How many satellites to try
+        default: "200"
+
+permissions:
+  contents: read
+
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install pandas requests satnogs-decoders
+      - name: Try each satellite
+        env:
+          SATNOGS_TOKEN: ${{ secrets.SATNOGS_TOKEN }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          python scout.py "$LIMIT" | tee result.md
+          cat result.md >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
