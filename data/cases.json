@@ -1,7 +1,7 @@
 {
  "quetzal1|battery_voltage|2020-10-26T06:00:00": {
   "ai": false,
-  "rules": 3,
+  "rules": 4,
   "by": "Fixed rules, not AI",
   "verdict": {
    "type": "verdict",
@@ -36,7 +36,7 @@
     "type": "step",
     "n": 3,
     "title": "What else changed?",
-    "finding": "Changed most, measured against each signal's usual spread: Heater current up 19.8x, Battery charge down 16x, Total power use up 9.62x, Solar panel current up 5.78x, Spin, Z axis up 2.67x, Battery current (+ charging) up 1.97x, Attitude board temperature down 1.8x, Battery health down 1.78x. Stayed normal: Spin, Y axis, Spin, X axis, Radio current, Camera current.",
+    "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Heater current up by 19.8, Battery charge down by 16, Total power use up by 9.62, Solar panel current up by 5.78, Spin, Z axis up by 2.67, Battery current (+ charging) up by 1.97, Attitude board temperature down by 1.8, Battery health down by 1.78. Stayed normal: Spin, Y axis, Spin, X axis, Radio current, Camera current.",
     "why": ""
    },
    {
@@ -60,7 +60,7 @@
  },
  "quetzal1|state_charge|2020-10-26T06:00:00": {
   "ai": false,
-  "rules": 3,
+  "rules": 4,
   "by": "Fixed rules, not AI",
   "verdict": {
    "type": "verdict",
@@ -95,7 +95,7 @@
     "type": "step",
     "n": 3,
     "title": "What else changed?",
-    "finding": "Changed most, measured against each signal's usual spread: Heater current up 19.8x, Total power use up 9.91x, Battery voltage down 6.07x, Solar panel current up 5.97x, Battery current (+ charging) up 2.62x, Spin, Z axis up 2.5x, Attitude board temperature down 2.02x, Battery health down 1.78x. Stayed normal: Spin, Y axis, Spin, X axis, Radio current, Camera current.",
+    "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Heater current up by 19.8, Total power use up by 9.91, Battery voltage down by 6.07, Solar panel current up by 5.97, Battery current (+ charging) up by 2.62, Spin, Z axis up by 2.5, Attitude board temperature down by 2.02, Battery health down by 1.78. Stayed normal: Spin, Y axis, Spin, X axis, Radio current, Camera current.",
     "why": ""
    },
    {
@@ -119,21 +119,22 @@
  },
  "quetzal1|battery_voltage|2020-06-07T12:00:00": {
   "ai": true,
-  "rules": 3,
+  "rules": 4,
   "by": "gpt-oss-120b",
   "verdict": {
    "type": "verdict",
-   "cause": "real battery dip during attitude maneuver",
-   "explanation": "Battery voltage dropped while charge percentage fell and charging current rose, coinciding with a spike in gyro Z, indicating a maneuver. Other signals stayed normal, and the sensor showed many error codes but the valid readings were consistent, supporting a genuine event.",
+   "cause": "real battery discharge event",
+   "explanation": "Battery voltage dropped while charge percentage fell sharply and average charging current rose, indicating the battery was being discharged faster than it could be recharged. No solar storm or sensor fault explains the coordinated changes, so the dip reflects an actual power‑budget issue.",
    "confidence": "medium",
    "evidence": [
     1,
     2,
+    3,
     4
    ],
-   "next": "Check the timeline of attitude control commands and verify CH2_current granularity to see if a short power spike was missed",
+   "next": "Check the 'silence' log for any communication blackout or eclipse period that could have caused the increased discharge.",
    "ai": true,
-   "tokens": 4816
+   "tokens": 4727
   },
   "steps": [
    {
@@ -141,13 +142,13 @@
     "n": 1,
     "title": "Compare Battery voltage",
     "finding": "Battery voltage: much lower than usual. Typical value 3.92 V during the event, against 4.25 V in the two weeks before (usual range 4.16 to 4.28). In the first quarter of the event it was typically 3.86 V, and in the last quarter 4.01 V.",
-    "why": "Check if battery voltage drop is isolated or part of broader trend"
+    "why": "Check if battery voltage drop is isolated or part of broader changes"
    },
    {
     "type": "step",
     "n": 2,
     "title": "What else changed?",
-    "finding": "Changed most, measured against each signal's usual spread: Battery charge down 19.9x, Battery current (+ charging) up 2.49x, Spin, Z axis up 1.89x, Solar panel current up 1.76x. Stayed normal: Spin, Y axis, Battery temperature, Total power use, Battery health, Attitude board temperature, Heater current, Radio current, Camera current.",
+    "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Battery charge down by 19.9, Battery current (+ charging) up by 2.49, Spin, Z axis up by 1.89, Solar panel current up by 1.76. Stayed normal: Spin, Y axis, Battery temperature, Total power use, Battery health, Attitude board temperature, Heater current, Radio current, Camera current.",
     "why": "See if other signals changed similarly to battery voltage"
    },
    {
@@ -155,14 +156,14 @@
     "n": 3,
     "title": "Was there a solar storm?",
     "finding": "No solar storm between 06 Jun 12:00 and 08 Jun 06:00 UTC. The highest level was 4 of 9, on 07 Jun 18:00 UTC, and a storm starts at 5.",
-    "why": "Determine if a solar storm could cause simultaneous voltage drop and gyro Z change"
+    "why": "Determine if a solar storm could have caused the voltage dip and correlated changes"
    },
    {
     "type": "step",
     "n": 4,
     "title": "Is it a bad reading?",
     "finding": "86 separate readings in the event, with 19 different values. Several readings agree and vary naturally, so this does not look like one bad packet. In 41% of packets the battery sensor sent an error code instead of a reading, against 6% before. Those packets are left out, so the readings counted here were sent without an error.",
-    "why": "Test if the battery sensor itself is faulty"
+    "why": "Test if the battery sensor itself reported an error, indicating a faulty reading"
    }
   ],
   "note": "",
@@ -171,57 +172,50 @@
  },
  "quetzal1|state_charge|2020-06-07T12:00:00": {
   "ai": true,
-  "rules": 3,
+  "rules": 4,
   "by": "gpt-oss-120b",
   "verdict": {
    "type": "verdict",
-   "cause": "Faulty charge sensor",
-   "explanation": "The charge reading dropped to 1 % while battery voltage fell and charging current rose, a pattern that points to a sensor mis‑report rather than a real power loss. Other power‑draw signals stayed normal, and no external event (storm, silence) explains the discrepancy.",
+   "cause": "Battery sensor fault",
+   "explanation": "The charge reading dropped while battery voltage only fell modestly and charging/current signals stayed normal, indicating the battery itself was not severely depleted. Many sensor error codes were logged, and other power-related signals did not show a corresponding drop, pointing to a faulty charge sensor rather than a real power loss.",
    "confidence": "medium",
    "evidence": [
     1,
-    4,
-    5
+    2,
+    3
    ],
-   "next": "Replace or recalibrate the battery charge sensor and verify future charge readings against voltage and current",
+   "next": "Inspect the battery charge sensor hardware and firmware for calibration errors or degradation",
    "ai": true,
-   "tokens": 8810
+   "tokens": 4589
   },
   "steps": [
    {
     "type": "step",
     "n": 1,
-    "title": "Is it a bad reading?",
-    "finding": "62 separate readings in the event, with 11 different values. Several readings agree and vary naturally, so this does not look like one bad packet. In 43% of packets the battery sensor sent an error code instead of a reading, against 6% before. Those packets are left out, so the readings counted here were sent without an error.",
-    "why": "Check if the low battery reading is a sensor glitch or transmission error"
+    "title": "Compare Battery charge",
+    "finding": "Battery charge: much lower than usual. Typical value 1 % during the event, against 100 % in the two weeks before (usual range 71 to 100). In the first quarter of the event it was typically 1 %, and in the last quarter 56 %.",
+    "why": "Check if the low charge is unique"
    },
    {
     "type": "step",
     "n": 2,
-    "title": "Compare Solar panel current",
-    "finding": "Solar panel current: somewhat higher than usual. Typical value 608 mA during the event, against 334 mA in the two weeks before (usual range 1.22 to 525). It was on in 81% of readings, against 98% before. In the first quarter of the event it was typically 702 mA, and in the last quarter 422 mA.",
-    "why": "Check if solar panel current dropped during the event compared to the two weeks before"
+    "title": "Is it a bad reading?",
+    "finding": "62 separate readings in the event, with 11 different values. Several readings agree and vary naturally, so this does not look like one bad packet. In 43% of packets the battery sensor sent an error code instead of a reading, against 6% before. Those packets are left out, so the readings counted here were sent without an error.",
+    "why": "Test if the battery sensor is faulty"
    },
    {
     "type": "step",
     "n": 3,
-    "title": "Was there a solar storm?",
-    "finding": "No solar storm between 06 Jun 12:00 and 08 Jun 00:00 UTC. The highest level was 4 of 9, on 07 Jun 18:00 UTC, and a storm starts at 5.",
-    "why": "Check if a solar storm could have caused a temporary drop in charging efficiency despite higher panel current"
+    "title": "What else changed?",
+    "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Battery voltage down by 8.94, Battery current (+ charging) up by 3.4, Solar panel current up by 2.28, Spin, Z axis up by 1.82. Stayed normal: Spin, Y axis, Battery temperature, Total power use, Attitude board temperature, Battery health, Heater current, Radio current, Camera current.",
+    "why": "See if other power signals dropped with charge"
    },
    {
     "type": "step",
     "n": 4,
-    "title": "Compare Battery voltage",
-    "finding": "Battery voltage: much lower than usual. Typical value 3.87 V during the event, against 4.25 V in the two weeks before (usual range 4.16 to 4.28). In the first quarter of the event it was typically 3.86 V, and in the last quarter 4.02 V.",
-    "why": "Compare battery voltage during the low‑charge event with its typical values from the prior two weeks"
-   },
-   {
-    "type": "step",
-    "n": 5,
-    "title": "What else changed?",
-    "finding": "Changed most, measured against each signal's usual spread: Battery voltage down 8.94x, Battery current (+ charging) up 3.4x, Solar panel current up 2.28x, Spin, Z axis up 1.82x. Stayed normal: Spin, Y axis, Battery temperature, Total power use, Attitude board temperature, Battery health, Heater current, Radio current, Camera current.",
-    "why": "Scan all power‑draw signals to see if any spiked when charge dropped"
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 06 Jun 12:00 and 08 Jun 00:00 UTC. The highest level was 4 of 9, on 07 Jun 18:00 UTC, and a storm starts at 5.",
+    "why": "Determine if an external event like a solar storm caused the drop"
    }
   ],
   "note": "",
@@ -230,21 +224,22 @@
  },
  "quetzal1|average_current|2020-06-07T12:00:00": {
   "ai": true,
-  "rules": 3,
+  "rules": 4,
   "by": "gpt-oss-120b",
   "verdict": {
    "type": "verdict",
-   "cause": "Attitude‑induced solar panel over‑performance",
-   "explanation": "The spike in charging current coincides with a 2.3× rise in solar panel current and a drop in battery voltage and charge, while all other subsystem currents stayed normal. The scan also showed a significant increase in spin about the Z‑axis, suggesting the spacecraft rotated into a brighter sun angle, boosting panel output. No sensor error or solar storm was detected, supporting a real physical effect.",
-   "confidence": "high",
+   "cause": "Low state of charge causing higher charging current",
+   "explanation": "During the event the battery charge dropped about 20 % and voltage fell, while the charging current rose sharply. No sensor error or solar storm was found, and the solar panel current only increased modestly, indicating the battery itself was deeper‑discharged and therefore drew more charge. This pattern matches the observed changes and has not occurred earlier in the mission.",
+   "confidence": "medium",
    "evidence": [
     1,
-    2,
-    4
+    3,
+    4,
+    6
    ],
-   "next": "Review the attitude control logs for the Z‑axis spin change and confirm panel orientation during the event",
+   "next": "Monitor the battery state of charge and voltage trends; if deep discharge repeats, consider adjusting power budgeting or charging thresholds",
    "ai": true,
-   "tokens": 7852
+   "tokens": 10357
   },
   "steps": [
    {
@@ -252,28 +247,42 @@
     "n": 1,
     "title": "Is it a bad reading?",
     "finding": "62 separate readings in the event, with 55 different values. Several readings agree and vary naturally, so this does not look like one bad packet. In 43% of packets the battery sensor sent an error code instead of a reading, against 6% before. Those packets are left out, so the readings counted here were sent without an error.",
-    "why": "Check if the battery current reading is a sensor or transmission error"
+    "why": "Check if the battery reading itself is faulty"
    },
    {
     "type": "step",
     "n": 2,
-    "title": "What else changed?",
-    "finding": "Changed most, measured against each signal's usual spread: Battery charge down 20x, Battery voltage down 8.94x, Solar panel current up 2.28x, Spin, Z axis up 1.82x. Stayed normal: Spin, Y axis, Battery temperature, Total power use, Attitude board temperature, Battery health, Heater current, Radio current, Camera current.",
-    "why": "Determine if other signals changed together with the battery current spike"
+    "title": "Was the satellite silent beforehand?",
+    "finding": "Longest silence in the ten days up to and during the event: 12 hours, ending 03 Jun 14:25 UTC. Before that, a silence of 12 hours or more came about once a week.",
+    "why": "Determine if a loss of contact preceded the spike, which could affect data integrity"
    },
    {
     "type": "step",
     "n": 3,
-    "title": "Was there a solar storm?",
-    "finding": "No solar storm between 06 Jun 12:00 and 08 Jun 00:00 UTC. The highest level was 4 of 9, on 07 Jun 18:00 UTC, and a storm starts at 5.",
-    "why": "Verify if a solar storm could have caused the panel current increase and voltage dip"
+    "title": "What else changed?",
+    "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Battery charge down by 20, Battery voltage down by 8.94, Solar panel current up by 2.28, Spin, Z axis up by 1.82. Stayed normal: Spin, Y axis, Battery temperature, Total power use, Attitude board temperature, Battery health, Heater current, Radio current, Camera current.",
+    "why": "Rank all other signals by how much they changed during the event to see if the spike is isolated"
    },
    {
     "type": "step",
     "n": 4,
-    "title": "Compare Solar panel current",
-    "finding": "Solar panel current: somewhat higher than usual. Typical value 608 mA during the event, against 334 mA in the two weeks before (usual range 1.22 to 525). It was on in 81% of readings, against 98% before. In the first quarter of the event it was typically 702 mA, and in the last quarter 422 mA.",
-    "why": "Compare the solar panel current (CH1_current) during the event with its normal baseline"
+    "title": "Compare Battery current (+ charging)",
+    "finding": "Battery current (+ charging): much higher than usual. Typical value 543 mA during the event, against 180 mA in the two weeks before (usual range -147 to 328). In the first quarter of the event it was typically 598 mA, and in the last quarter 352 mA.",
+    "why": "Compare the battery charging current during the event with its two‑week baseline to see if the 596 mA is truly anomalous"
+   },
+   {
+    "type": "step",
+    "n": 5,
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 06 Jun 12:00 and 08 Jun 00:00 UTC. The highest level was 4 of 9, on 07 Jun 18:00 UTC, and a storm starts at 5.",
+    "why": "Determine if a solar storm occurred that could have caused anomalous panel behavior or sensor glitches"
+   },
+   {
+    "type": "step",
+    "n": 6,
+    "title": "Has this happened before?",
+    "finding": "Never before: Battery current (+ charging) had not reached 596 in 251 earlier hours of data.",
+    "why": "Check if the battery charging current ever reached similar high levels earlier in the mission"
    }
   ],
   "note": "",
@@ -282,7 +291,7 @@
  },
  "quetzal1|EPS_temperature|2020-07-13T18:00:00": {
   "ai": false,
-  "rules": 3,
+  "rules": 4,
   "by": "Fixed rules, not AI",
   "verdict": {
    "type": "verdict",
@@ -317,7 +326,7 @@
     "type": "step",
     "n": 3,
     "title": "What else changed?",
-    "finding": "Changed most, measured against each signal's usual spread: Attitude board temperature up 2.92x. Stayed normal: Battery voltage, Battery health, Solar panel current, Radio current, Battery current (+ charging), Total power use, Battery charge, Heater current.",
+    "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Attitude board temperature up by 2.92. Stayed normal: Battery voltage, Battery health, Solar panel current, Radio current, Battery current (+ charging), Total power use, Battery charge, Heater current.",
     "why": ""
    },
    {
@@ -341,7 +350,7 @@
  },
  "quetzal1|average_current|2020-10-26T06:00:00": {
   "ai": false,
-  "rules": 3,
+  "rules": 4,
   "by": "Fixed rules, not AI",
   "verdict": {
    "type": "verdict",
@@ -376,7 +385,7 @@
     "type": "step",
     "n": 3,
     "title": "What else changed?",
-    "finding": "Changed most, measured against each signal's usual spread: Battery charge down 20x, Battery voltage down 8.41x, Solar panel current up 8.04x, Spin, Z axis up 2.67x. Stayed normal: Attitude board temperature, Battery temperature, Spin, Y axis, Spin, X axis, Total power use, Battery health, Heater current, Radio current.",
+    "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Battery charge down by 20, Battery voltage down by 8.41, Solar panel current up by 8.04, Spin, Z axis up by 2.67. Stayed normal: Attitude board temperature, Battery temperature, Spin, Y axis, Spin, X axis, Total power use, Battery health, Heater current, Radio current.",
     "why": ""
    },
    {
@@ -400,7 +409,7 @@
  },
  "quetzal1|CH1_current|2020-10-26T06:00:00": {
   "ai": false,
-  "rules": 3,
+  "rules": 4,
   "by": "Fixed rules, not AI",
   "verdict": {
    "type": "verdict",
@@ -435,7 +444,7 @@
     "type": "step",
     "n": 3,
     "title": "What else changed?",
-    "finding": "Changed most, measured against each signal's usual spread: Battery charge down 20x, Battery voltage down 8.41x, Battery current (+ charging) up 8.01x, Spin, Z axis up 2.67x. Stayed normal: Attitude board temperature, Battery temperature, Spin, Y axis, Spin, X axis, Total power use, Battery health, Heater current, Radio current.",
+    "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Battery charge down by 20, Battery voltage down by 8.41, Battery current (+ charging) up by 8.01, Spin, Z axis up by 2.67. Stayed normal: Attitude board temperature, Battery temperature, Spin, Y axis, Spin, X axis, Total power use, Battery health, Heater current, Radio current.",
     "why": ""
    },
    {
