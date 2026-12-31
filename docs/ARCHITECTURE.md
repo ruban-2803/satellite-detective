@@ -45,7 +45,7 @@ The page is plain files. It never talks to SatNOGS, Groq or Hugging Face, so no 
 If a satellite fails, it is skipped and named in the satellite menu. If everything fails, the old site stays online.
 
 ## Downloading from SatNOGS
-SatNOGS allows 6 packet requests a minute and sends 25 packets each time, newest first. So the code waits 10.5 seconds between requests, and takes at most one page from every 3 hours: enough for the charts, and gentle. Periods that did not fit in one run are remembered in `cache/frames.sqlite` and continued in the next. In a simulation, the first forecast appears at the first or second update, and a busy satellite has its 90 days after about 43 updates (11 days). A quiet one is complete in a day.
+SatNOGS allows 6 packet requests a minute and sends 25 packets each time, newest first. So the code waits 10.5 seconds between requests, and takes at most one page from every 3 hours: enough for the charts, and gentle. Periods that did not fit in one run are remembered in `cache/frames.sqlite` and continued in the next. The first forecast needs about 5 to 8 days of readings, depending on how often a signal is received. In a simulation, a busy satellite has its 90 days after about 43 updates (11 days). A quiet one is complete in a day.
 
 ## Settings in `watchlist.json`
 

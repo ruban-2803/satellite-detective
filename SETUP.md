@@ -50,7 +50,7 @@ Groq's free plan allows 100 requests a day, about 14 cases. After that the detec
 
 5. Commit. The site rebuilds by itself, then about every 3 hours (GitHub decides the exact times, and sometimes skips one).
 
-The charts start with a few days of readings and grow backwards with every update. The first forecasts appear at the first or second update.
+The charts start with a few days of readings and grow backwards with every update. The first forecasts appear once there are about 5 to 8 days of readings, usually within the first day or two.
 
 ### Judge a case
 The "How good is it?" page lists every past case with its id. To say whether the detective was right, edit `data/marks.json` on GitHub:
