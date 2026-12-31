@@ -66,6 +66,7 @@ jobs:
         env:
           SATNOGS_TOKEN: ${{ secrets.SATNOGS_TOKEN }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
 
       - name: Save packets, even when the build failed
         if: always()

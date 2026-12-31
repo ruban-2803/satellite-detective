@@ -2,7 +2,7 @@
 
 **Now:** Milestone 1 is online at https://ruban-2803.github.io/satellite-detective/. Left to see: the link on a real phone.
 
-**Waiting for Ruban:** the `HF_TOKEN` secret (Milestone 2), the `SATNOGS_TOKEN` secret and a choice of 3 satellites (Milestone 3), marks for past cases (Milestone 4), and the two Telegram secrets (Milestone 5, optional).
+**Waiting for Ruban:** the `GROQ_API_KEY` secret (Milestone 2), a choice of 3 satellites (Milestone 3), marks for past cases (Milestone 4), and the two Telegram secrets (Milestone 5, optional).
 
 ## Tested on the real link
 - The GitHub build and publishing, with the real Chronos-3 model: all 24 Quetzal-1 forecasts came from it
@@ -46,3 +46,5 @@
 | 31 Dec 2026 | Detector tuned with measurements, and its numbers are shown on the "How good is it?" page |
 | 31 Dec 2026 | The workflow tries every hour, saves packets even when a build fails, and only its last job can change the repository. Tests run after every code change |
 | 31 Dec 2026 | Page: bigger touch targets, readable large numbers, and odd signals can be tapped |
+| 31 Dec 2026 | First run of `scout.py` with a real key stopped at a satellite whose packets could not be decoded. Fixed, with a test |
+| 31 Dec 2026 | The Hugging Face token works, but the account has no credit. Added Groq, which has a free plan |

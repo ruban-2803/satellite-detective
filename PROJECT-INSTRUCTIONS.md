@@ -18,7 +18,7 @@ You are helping Ruban build Satellite Detective: a web page that shows satellite
 - At the end of a work session, write the new lines for PROGRESS.md.
 
 **Fixed rules**
-- Stay free: public GitHub repository, GitHub Actions, GitHub Pages, free Hugging Face and SatNOGS accounts. Ask before adding anything that costs money.
+- Stay free: public GitHub repository, GitHub Actions, GitHub Pages, free Groq, Hugging Face and SatNOGS accounts. Ask before adding anything that costs money.
 - Tokens live only in GitHub repository secrets. Never ask for one in chat or write one into a file.
 - Code does the maths. The language model only chooses checks and writes the conclusion.
 - The page must always say when a result is not from AI, when data is old, and that verdicts are guesses.

@@ -2,7 +2,7 @@
 import contextlib, io, json, os, shutil, tempfile, types
 from pathlib import Path
 
-os.environ.update(FORECAST_MODEL="none", HF_TOKEN="", LLM_KEY="", SATNOGS_TOKEN="secret-key")
+os.environ.update(FORECAST_MODEL="none", HF_TOKEN="", GROQ_API_KEY="", LLM_KEY="", SATNOGS_TOKEN="secret-key")
 
 import numpy as np
 import pandas as pd
@@ -358,11 +358,23 @@ def test_detective_works_with_a_model_that_has_no_effort_setting():
     assert steps[-1]["ai"] and "reasoning_effort" not in sent[-1]
 
 
+def test_detective_waits_for_a_limit_per_minute_but_not_per_day():
+    keep, ai.time = ai.time, Clock()
+    try:
+        busy = Reply(429, {}, {"Retry-After": "7.5"})
+        steps, sent = detective([CHECKS[0], busy, CHECKS[1], busy, busy, CHECKS[2], DONE % "Heard again after 141 hours."])
+        assert steps[-1]["ai"] and ai.time.t == 22.5
+        steps, sent = detective([CHECKS[0], Reply(429, {}, {"Retry-After": "3600"})])
+        assert not steps[-1]["ai"] and any("free limit" in s.get("text", "") for s in steps) and len(sent) == 2
+    finally:
+        ai.time = keep
+
+
 def test_detective_gives_up_and_uses_the_rules():
     steps, sent = detective(["", "no json"] * 50)
     assert not steps[-1]["ai"] and len(sent) == ai.MAX_MISTAKES, "must not keep spending credit"
     steps, sent = detective([Reply(402)])
-    assert not steps[-1]["ai"] and any("free credit" in s.get("text", "") for s in steps) and len(sent) == 1
+    assert not steps[-1]["ai"] and any("no credit" in s.get("text", "") for s in steps) and len(sent) == 1
     keep, ai.CASE_SECONDS = ai.CASE_SECONDS, -1
     try:
         steps, sent = detective(CHECKS)

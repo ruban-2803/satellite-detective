@@ -9,15 +9,18 @@ import requests
 import data
 
 FORECAST_MODEL = os.getenv("FORECAST_MODEL", "amazon/chronos-3-mini")
-LLM_MODEL = os.getenv("LLM_MODEL", "deepseek-ai/DeepSeek-V4.1-Flash:cheapest")
-LLM_URL = os.getenv("LLM_URL", "https://router.huggingface.co/v1/chat/completions")
-LLM_KEY = os.getenv("LLM_KEY") or os.getenv("HF_TOKEN")
+# The detective's language model. Groq has a free plan. Hugging Face needs credit on the account.
+GROQ = bool(os.getenv("GROQ_API_KEY"))
+LLM_KEY = os.getenv("LLM_KEY") or os.getenv("GROQ_API_KEY") or os.getenv("HF_TOKEN")
+LLM_MODEL = os.getenv("LLM_MODEL") or ("openai/gpt-oss-120b" if GROQ else "deepseek-ai/DeepSeek-V4.1-Flash:cheapest")
+LLM_URL = os.getenv("LLM_URL") or ("https://api.groq.com/openai/v1/chat/completions" if GROQ else "https://router.huggingface.co/v1/chat/completions")
+MAX_REPLY = 2000 if GROQ else 4000  # tokens. Groq's free plan allows 8,000 a minute, question and reply together
 LLM_EFFORT = os.getenv("LLM_EFFORT", "low")  # how long the model thinks. More thinking uses more credit
 SIMPLE = "Simple average, not AI"
 SIMPLE_FACTOR = 2  # the simple average misses by more, so it needs a bigger surprise before raising an event
 MAX_CHECKS = 7
 MAX_MISTAKES = 5  # invalid replies before giving up
-CASE_SECONDS = 240  # a slow model must not hold up the website
+CASE_SECONDS = 300  # a slow model must not hold up the website
 HOURS = {"1h": 1, "3h": 3, "6h": 6, "1D": 24}
 _lock = threading.Lock()
 _pipe, _pipe_error = None, ""
@@ -225,16 +228,26 @@ CHECKS = {
 }
 
 
-def ask(messages):
-    """One reply from the language model, and the number of tokens it cost."""
-    body = {"model": LLM_MODEL, "messages": messages, "temperature": 0.2, "max_tokens": 4000}
+def ask(messages, until=float("inf")):
+    """One reply from the language model, and the number of tokens it cost. Waits when asked to, but not past `until`."""
+    body = {"model": LLM_MODEL, "messages": messages, "temperature": 0.2, "max_tokens": MAX_REPLY}
     if LLM_EFFORT:
         body["reasoning_effort"] = LLM_EFFORT
-    r = requests.post(LLM_URL, timeout=60, headers={"Authorization": f"Bearer {LLM_KEY}"}, json=body)
-    if r.status_code in (400, 422) and body.pop("reasoning_effort", None):  # not every model has this setting
+    while True:
         r = requests.post(LLM_URL, timeout=60, headers={"Authorization": f"Bearer {LLM_KEY}"}, json=body)
+        if r.status_code in (400, 422) and body.pop("reasoning_effort", None):  # not every model has this setting
+            continue
+        if r.status_code != 429:
+            break
+        try:
+            wait = max(1.0, float(r.headers.get("Retry-After") or 20))
+        except ValueError:
+            wait = 20.0
+        if time.monotonic() + wait > until:
+            break  # a daily limit, or no time left
+        time.sleep(wait)
     if not r.ok:
-        reason = {401: "the key was refused", 402: "the free credit has run out", 429: "too many requests"}.get(r.status_code, f"error {r.status_code}")
+        reason = {401: "the key was refused", 402: "the account has no credit", 429: "the free limit is used up for now"}.get(r.status_code, f"error {r.status_code}")
         raise RuntimeError(reason)
     answer = r.json()
     return answer["choices"][0]["message"].get("content") or "", int((answer.get("usage") or {}).get("total_tokens") or 0)
@@ -295,7 +308,7 @@ def investigate(sat, channel, event, step):
                f"{num(event['expected'])} {unit} (range {num(event['low'])} to {num(event['high'])}). "
                f"{event['count']} odd readings between {event['start']:%d %b %H:%M} and {event['end']:%d %b %H:%M} UTC.")
     yield {"type": "start", "text": opening, "ai": use_ai, "by": LLM_MODEL.split("/")[-1] if use_ai else "Fixed rules, not AI",
-           "why": "" if use_ai else "no HF_TOKEN secret"}
+           "why": "" if use_ai else "no key for a language model"}
 
     def run(check, signal=None):
         text = case.compare(signal) if check == "compare" else getattr(case, check)()
@@ -322,7 +335,7 @@ def investigate(sat, channel, event, step):
                 out = len(findings) >= MAX_CHECKS
                 if out:
                     messages.append({"role": "user", "content": "No checks left. Finish now."})
-                reply, used = ask(messages)
+                reply, used = ask(messages, started + CASE_SECONDS)
                 tokens += used
                 move = parse(reply)
                 messages.append({"role": "assistant", "content": reply[-3000:]})

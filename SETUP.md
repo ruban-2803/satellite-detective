@@ -26,11 +26,15 @@ cd satellite-detective && git add -A && git commit -m "First version" && git pus
 
 ## Part 2: Turn on the AI detective
 
-1. On Hugging Face open Settings, Access Tokens, and create a fine-grained token with only the permission **Make calls to Inference Providers**.
-2. In the GitHub repository open Settings, Secrets and variables, Actions, New repository secret. Name: `HF_TOKEN`. Value: the token.
+1. Create a free account at https://console.groq.com. No bank card is needed. Open API Keys and create a key.
+2. In the GitHub repository open Settings, Secrets and variables, Actions, New repository secret. Name: `GROQ_API_KEY`. Value: the key.
 3. Open Actions, "Update the website", Run workflow.
 
-Done when the detective panel ends with "Investigated by DeepSeek..." instead of "fixed rules".
+Done when the detective panel ends with "Investigated by gpt-oss-120b" instead of "fixed rules".
+
+Groq's free plan allows 100 requests a day, about 14 cases. After that the detective uses fixed rules until the next day.
+
+**Instead of Groq:** a Hugging Face token with the permission **Make calls to Inference Providers**, saved as `HF_TOKEN`. Free Hugging Face accounts get no credit for this, so credit has to be bought first. If both secrets exist, Groq is used.
 
 ## Part 3: Add live satellites
 
@@ -87,5 +91,6 @@ Files in the project do not update themselves. After a milestone, replace the on
 | "SatNOGS refused the key" | Create the `SATNOGS_TOKEN` secret again, without spaces. |
 | "SatNOGS is limiting downloads" | Nothing. The next update continues where this one stopped. |
 | "watchlist.json has a typo" in a failed run | Fix the line it names. The old site stays online until then. |
-| "the free credit has run out" | The detective uses fixed rules until next month. |
+| "the account has no credit" | Hugging Face has no free credit for free accounts. Use Groq instead, see Part 2. |
+| "the free limit is used up for now" | Nothing. The detective uses fixed rules, and tries again in a later update. |
 | The page stopped updating | GitHub pauses schedules after 60 days without activity in the repository. Open Actions and press Enable workflow. |

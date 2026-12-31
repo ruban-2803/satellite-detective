@@ -16,7 +16,7 @@ Follow SETUP.md, Part 1.
 SETUP.md, Part 2.
 - [ ] The October 2020 case is investigated by the language model
 - [ ] Its verdict makes sense next to the fixed-rules one (battery ran down during the silence)
-- [ ] I know how much credit one case uses (Hugging Face, Billing)
+- [ ] I know how many tokens one case uses (in the build log)
 
 ## 3. Three live satellites
 SETUP.md, Part 3.

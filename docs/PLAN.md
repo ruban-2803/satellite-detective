@@ -10,7 +10,7 @@ Open a link on a phone, pick a satellite, and understand in a minute whether it 
 | Fetch packets, forecast, investigate, build the page | GitHub Actions, about every 3 hours | Free for public repositories |
 | Serve the page | GitHub Pages | Free |
 | Forecast model | Hugging Face model, downloaded and run inside GitHub Actions | Free |
-| Detective's language model | Hugging Face Inference Providers | $0.10 free credit a month, then it falls back to fixed rules |
+| Detective's language model | Groq, free plan (or Hugging Face with bought credit) | Free for about 14 cases a day, then it falls back to fixed rules |
 | Satellite packets | SatNOGS | Free account |
 | Laptop, Raspberry Pi | Nothing | |
 

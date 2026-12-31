@@ -5,11 +5,11 @@ SatNOGS packets ─┐
                  ├─► GitHub Actions, about every 3 hours: python build.py ─► site/ ─► GitHub Pages ─► phone
 Quetzal-1 file ──┘        │                        │
                           ▼                        ▼
-             Hugging Face forecaster      Hugging Face language model
+             Hugging Face forecaster      Language model at Groq
              (runs inside the build)      (called over the internet)
 ```
 
-The page is plain files. It never talks to SatNOGS or Hugging Face, so no key can leak from it.
+The page is plain files. It never talks to SatNOGS, Groq or Hugging Face, so no key can leak from it.
 
 ## Files
 

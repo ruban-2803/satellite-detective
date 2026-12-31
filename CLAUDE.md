@@ -14,7 +14,7 @@ Read `docs/MILESTONES.md` and `docs/PROGRESS.md` first. Work on the first unfini
 - Small, focused changes. No rewrites without asking.
 - `site/` and `cache/` are generated. Never edit or commit them.
 - `data/cases.json` is written by the GitHub workflow, so run `git pull` before starting. Never edit it by hand.
-- Tokens only through `SATNOGS_TOKEN` and `HF_TOKEN` in the environment. Never in files, logs or the page.
+- Tokens only through `SATNOGS_TOKEN`, `GROQ_API_KEY` and `HF_TOKEN` in the environment. Never in files, logs or the page.
 - All arithmetic stays in Python. The language model picks checks and writes conclusions, and `unsupported_numbers()` must keep guarding it.
 - One broken satellite must never stop the site from building.
 - Keep fallbacks visible: the page says when it used the simple forecast or fixed rules.

@@ -70,7 +70,7 @@ def solve(sat, channel, event, step, saved, budget):
     start, verdict = steps[0], next(s for s in steps if s["type"] == "verdict")
     if want_ai:
         print(f"  {channel}: the detective used {verdict['tokens']} tokens")
-        if any(w in s["text"] for s in steps if s["type"] == "note" for w in ("credit has run out", "key was refused")):
+        if any(w in s["text"] for s in steps if s["type"] == "note" for w in ("no credit", "key was refused", "free limit")):
             budget["left"] = 0  # the next case would fail the same way
     saved[key] = {"ai": verdict["ai"], "by": start["by"] if verdict["ai"] else "Fixed rules, not AI", "verdict": verdict,
                   "steps": [s for s in steps if s["type"] == "step"], "note": next((s["text"] for s in steps if s["type"] == "note"), ""),
