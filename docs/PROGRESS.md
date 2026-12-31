@@ -21,7 +21,7 @@
 - SNUGLITE, UWE-4 and GRBBeta downloaded with the real key in 12.5 minutes, together with the build. UWE-4 got AI forecasts for all 6 signals at once. The other two had about 4 days of packets and need more
 - Units and conversions come from the SatNOGS decoders and dashboards. GRBBeta sends coded values: battery volts times 2048, and temperatures in kelvin times 128. The conversion of its solar inputs is our own: volts times amps then matches the reported power
 - The first live events, on GRBBeta, were a false alarm. On 30 December its battery drain rose from about 85 to 500 mA. With 12 days of history that looked odd. With 21 days it was normal: the same power outputs were on from 10 to 18 December. Events now need 30 days of history
-- First verdicts of the real language model (`gpt-oss-120b`, about 4,000 to 8,700 tokens a case): it called the June 2020 battery drop a sensor error, with high confidence. That is wrong. The voltage rose from 3.86 to 4.23 V within a day, and the charging current followed the solar current. The checks now say more clearly what they mean
+- First verdicts of the real language model (`gpt-oss-120b`, about 4,000 to 8,700 tokens a case): it called the June 2020 battery drop a sensor error, with high confidence. That is wrong. The voltage rose from 3.86 to 4.23 V within a day, and the charging current followed the solar current. With clearer checks, 2 of its 3 verdicts on that drop say it was real, and 1 still blames the sensor. The three signals of one incident are investigated separately, so their verdicts can disagree
 - Solar storm level, forecast and chart, in a browser at 390 px, light and dark
 - Not done yet: comparing single values with dashboard.satnogs.org
 

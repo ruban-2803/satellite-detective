@@ -22,7 +22,7 @@ SIMPLE_FACTOR = 2  # the simple average misses by more, so it needs a bigger sur
 MAX_CHECKS = 7
 MAX_MISTAKES = 5  # invalid replies before giving up
 CASE_SECONDS = 300  # a slow model must not hold up the website
-RULES = 3  # raise this when the checks or fixed rules change, so saved cases are looked at again
+RULES = 4  # raise this when the checks or fixed rules change, so saved cases are looked at again
 HOURS = {"1h": 1, "3h": 3, "6h": 6, "1D": 24}
 _lock = threading.Lock()
 _pipe, _pipe_error = None, ""
@@ -216,9 +216,9 @@ class Case:
         moved = [(k, z) for k in self.info if k != self.channel and self.info[k]["role"] not in ("reset", "sensor_error")
                  and (z := self.shift(k)) is not None]
         moved.sort(key=lambda kz: -abs(kz[1]))
-        big = [f"{self.name(k)} {'up' if z > 0 else 'down'} {num(min(abs(z), 20))}x" for k, z in moved if abs(z) >= 1.5][:8]
+        big = [f"{self.name(k)} {'up' if z > 0 else 'down'} by {num(min(abs(z), 20))}" for k, z in moved if abs(z) >= 1.5][:8]
         calm = [self.name(k) for k, z in moved if abs(z) < 1.5][:8]
-        return ("Changed most, measured against each signal's usual spread: " + ", ".join(big) + "." if big else "No other signal changed much.") + (" Stayed normal: " + ", ".join(calm) + "." if calm else "")
+        return ("Changed most, counted in each signal's own usual spreads (not times as much): " + ", ".join(big) + "." if big else "No other signal changed much.") + (" Stayed normal: " + ", ".join(calm) + "." if calm else "")
 
     def storm(self, _=None):
         since, level = self.start - pd.Timedelta(days=1), storms.seen()
