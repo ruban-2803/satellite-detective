@@ -1,7 +1,7 @@
 """Where the readings come from: the recorded Quetzal-1 mission, or live SatNOGS frames."""
-import json, os, re, sqlite3, threading, time
+import json, os, re, sqlite3, sys, threading, time
+from importlib.metadata import version
 from pathlib import Path
-from urllib.parse import urlparse
 
 import numpy as np
 import pandas as pd
@@ -17,11 +17,15 @@ if (ROOT / ".env").exists():
             os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
 
 SATNOGS = os.getenv("SATNOGS_URL", "https://db.satnogs.org").rstrip("/")
-MAX_PAGES = int(os.getenv("SATNOGS_MAX_PAGES", "20"))
-PROFILES = json.loads((ROOT / "profiles.json").read_text())
+KEEP_DAYS = 200  # older packets are deleted, so the saved file and the build time stop growing
+MAX_PAGES = int(os.getenv("SATNOGS_MAX_PAGES", "20"))  # for one satellite in one run
+PAUSE = float(os.getenv("SATNOGS_PAUSE", "10.5"))  # seconds. SatNOGS allows 6 packet requests a minute
+SLOT = "3h"  # one page (25 packets) from every slot is enough for the charts
 RECORDED = "quetzal1"
 _lock = threading.RLock()
 _tables = {}
+_next_request = 0.0
+stop_at = float("inf")  # build.py sets a time after which no more packets are requested
 
 # Radio-header bookkeeping, not satellite health.
 SKIP = re.compile(r"(ssid|callsign|_call|ctl$|pid$|crc|checksum|header|sync|magic|reserved|padding|frame_?len|packet_?len|beacon_?id|hbit|hmac|xtea|rdp|ccsds|sequence|_port|grouping|process_id|necessary_for"
@@ -42,22 +46,45 @@ class DataError(Exception):
     """A problem the user can act on; the text is shown on the page."""
 
 
+def read_json(name):
+    """Read a settings file. They are edited by hand, so say where the typo is."""
+    try:
+        return json.loads((ROOT / name).read_text())
+    except ValueError as e:
+        line = getattr(e, "lineno", 1)
+        print(f"::error file={name},line={line}::{name} has a typo at or just before line {line}: {getattr(e, 'msg', e)}. Often it is a missing or extra comma. The old site stays online.")
+        sys.exit(1)
+
+
+PROFILES = read_json("profiles.json")
+
+
 def guess_role(key):
     return next((role for role, rx in ROLES if re.search(rx, key, re.I)), "")
 
 
 def _get(url, params=None, token=False):
+    """One request to SatNOGS. Packet requests (the ones with a token) keep to its limit of 6 a minute."""
+    global _next_request
     headers = {"User-Agent": "satellite-detective (personal project)"}
     if token:
         headers["Authorization"] = f"Token {os.environ['SATNOGS_TOKEN']}"
-    try:
-        r = requests.get(url, params=params, headers=headers, timeout=40, allow_redirects=not token)
-    except requests.RequestException as e:
-        raise DataError(f"Could not reach SatNOGS ({type(e).__name__}).")
+    for last_try in (False, True):
+        if token:
+            time.sleep(max(0, _next_request - time.monotonic()))
+            _next_request = time.monotonic() + PAUSE
+        try:
+            r = requests.get(url, params=params, headers=headers, timeout=40, allow_redirects=not token)
+        except requests.RequestException as e:
+            raise DataError(f"Could not reach SatNOGS ({type(e).__name__}).")
+        if r.status_code != 429 or last_try:
+            break
+        wait = r.headers.get("Retry-After", "")
+        time.sleep(min(int(wait) if wait.isdigit() else 60, 120))
     if r.status_code in (401, 403):
         raise DataError("SatNOGS refused the key. Check the SATNOGS_TOKEN secret.")
     if r.status_code == 429:
-        raise DataError("SatNOGS is limiting downloads for this satellite. Wait a while, or pick another one.")
+        raise DataError("SatNOGS is limiting downloads right now. The next update tries again.")
     if not r.ok:
         raise DataError(f"SatNOGS answered with error {r.status_code}. Try again later.")
     try:
@@ -99,69 +126,103 @@ def satellites():
 
 def _db():
     con = sqlite3.connect(CACHE / "frames.sqlite", timeout=30)
-    con.execute("create table if not exists frames(sat text, t text, frame text, primary key(sat, t, frame))")
+    con.execute("pragma synchronous=off")  # much faster, and safe enough for packets that can be downloaded again
+    con.execute("create table if not exists frames(sat text, t text, frame text, fields text, primary key(sat, t, frame))")
+    con.execute("create table if not exists decoded(sat text primary key, by text)")  # which decoder made `fields`
+    con.execute("create table if not exists todo(sat text, first text, last text)")  # periods still to download
+    con.execute("create table if not exists checked(sat text primary key, upto text)")
     return con
 
 
-def refresh(sat):
-    """Fetch new frames, stopping at a page we have already stored. Returns how many were new."""
+def utc_now():
+    return pd.Timestamp.now("UTC").floor("s")
+
+
+def _iso(t):
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def packets(sat, first, last):
+    """One page: the newest packets in this period, at most 25."""
+    page = _get(f"{SATNOGS}/api/telemetry/", {"satellite": sat, "format": "json", "start": _iso(first), "end": _iso(last)}, token=True)
+    rows = page if isinstance(page, list) else page.get("results") or []
+    return [(sat, r["timestamp"], r["frame"]) for r in rows if r.get("frame") and r.get("timestamp")]
+
+
+def refresh(sat, days=90, pages=None):
+    """Download new packets first, then older ones until `days` of history are saved. Returns how many were new.
+    What does not fit in one run is remembered and continued in the next."""
     if sat == RECORDED:
         return 0
     if not os.getenv("SATNOGS_TOKEN"):
         raise DataError("Live satellites need a free SatNOGS key. Add it to the repository secrets as SATNOGS_TOKEN.")
-    new, url, params = 0, f"{SATNOGS}/api/telemetry/", {"satellite": sat, "format": "json"}
-    con = _db()
+    now, con, new = utc_now(), _db(), 0
     try:
-        for _ in range(MAX_PAGES):
-            page = _get(url, params, token=True)
-            rows = page if isinstance(page, list) else page.get("results", [])
-            before = con.total_changes
-            con.executemany("insert or ignore into frames values(?,?,?)",
-                            [(sat, r["timestamp"], r["frame"]) for r in rows if r.get("frame") and r.get("timestamp")])
-            con.commit()
-            added = con.total_changes - before
-            new += added
-            url, params = (page.get("next") if isinstance(page, dict) else None), None
-            if url and SATNOGS.startswith("https:"):
-                url = url.replace("http:", "https:", 1)  # never send the key unencrypted
-            if not rows or not added or not url or urlparse(url).netloc != urlparse(SATNOGS).netloc:
+        done = con.execute("select upto from checked where sat=?", (sat,)).fetchone()
+        # Overlap a little, because some stations upload their packets late.
+        first = pd.Timestamp(done[0]) - pd.Timedelta(SLOT) if done else now - pd.Timedelta(days=days)
+        con.execute("insert into todo values(?,?,?)", (sat, _iso(first), _iso(now)))
+        con.execute("insert or replace into checked values(?,?)", (sat, _iso(now)))
+        con.commit()
+        for _ in range(pages or MAX_PAGES):
+            if time.monotonic() > stop_at:
                 break
-            time.sleep(1.5)  # be gentle with a volunteer-run service
+            job = con.execute("select rowid, first, last from todo where sat=? order by last desc", (sat,)).fetchone()
+            if not job:
+                break
+            row, first, last = job[0], pd.Timestamp(job[1]), pd.Timestamp(job[2])
+            rows = packets(sat, first, last)
+            before = con.total_changes
+            con.executemany("insert or ignore into frames(sat, t, frame) values(?,?,?)", rows)
+            new += con.total_changes - before
+            # A page can stop in the middle of a slot. The rest of that slot is skipped.
+            left = min(pd.Timestamp(t) for _, t, _ in rows).floor(SLOT) - pd.Timedelta(seconds=1) if rows else first
+            if left <= first:
+                con.execute("delete from todo where rowid=?", (row,))
+            else:
+                con.execute("update todo set last=? where rowid=?", (_iso(left), row))
+            con.commit()
+        con.execute("delete from frames where sat=? and t<?", (sat, _iso(now - pd.Timedelta(days=KEEP_DAYS))))
+        con.commit()
+        return new
     finally:
         con.close()
-    if new:
         with _lock:
             _tables.pop(sat, None)
-    return new
 
 
 def _decode(sat, decoders):
+    """All saved packets as a table. Decoding is slow, so each packet is decoded once and the result is saved."""
     from satnogsdecoders import decoder
     con = _db()
-    rows = con.execute("select t, frame from frames where sat=? order by t", (sat,)).fetchall()
-    con.close()
+    try:
+        by = f"{version('satnogs-decoders')} {','.join(decoders)}"
+        if con.execute("select by from decoded where sat=?", (sat,)).fetchone() != (by,):  # new decoders may read more
+            con.execute("update frames set fields=null where sat=?", (sat,))
+            con.execute("insert or replace into decoded values(?,?)", (sat, by))
+        fresh = []
+        for row, frame in con.execute("select rowid, frame from frames where sat=? and fields is null", (sat,)):
+            nums = {}
+            for name in decoders:
+                try:
+                    found = decoder.get_fields(_decoder_class(name).from_bytes(bytes.fromhex(frame)))
+                except Exception:
+                    continue  # not this packet type, or damaged in transit
+                nums = {k: float(v) for k, v in found.items() if isinstance(v, (int, float)) and np.isfinite(v)}
+                if any(not SKIP.search(k) for k in nums):
+                    break
+            fresh.append((json.dumps(nums), row))
+        con.executemany("update frames set fields=? where rowid=?", fresh)
+        con.commit()
+        rows = con.execute("select t, fields from frames where sat=? order by t", (sat,)).fetchall()
+    finally:
+        con.close()
     if not rows:
         raise DataError("No packets received for this satellite yet.")
-    records, times = [], []
-    for t, frame in rows:
-        try:
-            raw = bytes.fromhex(frame)
-        except ValueError:
-            continue
-        for name in decoders:
-            try:
-                fields = decoder.get_fields(_decoder_class(name).from_bytes(raw))
-            except Exception:
-                continue  # not this packet type, or damaged in transit
-            nums = {k: float(v) for k, v in fields.items()
-                    if isinstance(v, (int, float)) and np.isfinite(v) and not SKIP.search(k)}
-            if nums:
-                records.append(nums)
-                times.append(t)
-                break
-    if not records:
-        raise DataError(f"Received {len(rows)} frames, but none could be decoded.")
-    df = pd.DataFrame(records, index=pd.to_datetime(times, utc=True, format="ISO8601").tz_localize(None))
+    good = [(t, nums) for t, text in rows if (nums := {k: v for k, v in json.loads(text).items() if not SKIP.search(k)})]
+    if not good:
+        raise DataError(f"Received {len(rows)} packets, but none could be decoded.")
+    df = pd.DataFrame([n for _, n in good], index=pd.to_datetime([t for t, _ in good], utc=True, format="ISO8601").tz_localize(None))
     return df.sort_index()
 
 
@@ -174,14 +235,21 @@ def table(sat):
             else:
                 info = next((s for s in satellites()[0] if s["id"] == sat), None)
                 if not info:
-                    raise DataError("That satellite is not in the list.")
+                    raise DataError("SatNOGS does not list this number as an active satellite that can be decoded.")
                 df = _decode(sat, info["decoders"])
             _tables[sat] = df
         return _tables[sat]
 
 
+def is_counter(s):
+    """Uptime, packet numbers and the like only go up, so forecasting them says nothing about health."""
+    steps = s.resample("1h").median().dropna().diff()
+    steps = steps[steps != 0].dropna()
+    return bool(len(steps) >= 6 and (steps > 0).mean() > 0.95)
+
+
 def signals(sat):
-    """Signals with readable names. Ones that change come first."""
+    """Signals with readable names. Ones that change come first, and counters last."""
     df, known, out = table(sat), PROFILES.get(sat, {}).get("signals", {}), []
     for key in df.columns:
         s = df[key].dropna()
@@ -190,9 +258,9 @@ def signals(sat):
         p = known.get(key, {})
         out.append({"key": key, "label": p.get("label", key.replace("_", " ").strip().capitalize()),
                     "unit": p.get("unit", ""), "role": p.get("role", guess_role(key)),
-                    "changes": bool(s.nunique() > 2 or "role" in p),
+                    "changes": bool(s.nunique() > 2 or "role" in p), "counter": "role" not in p and is_counter(s),
                     "latest": float(s.iloc[-1]), "latest_at": s.index[-1].isoformat()})
     order = {r: i for i, (r, _) in enumerate(ROLES)}
     if not known:
-        out.sort(key=lambda s: (not s["changes"], order.get(s["role"], 99), s["label"]))
+        out.sort(key=lambda s: (not s["changes"], s["counter"], order.get(s["role"], 99), s["label"]))
     return out

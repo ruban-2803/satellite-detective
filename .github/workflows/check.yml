@@ -1,0 +1,23 @@
+name: Check the code
+
+on:
+  push:
+    paths: ["**.py", "*.json", "requirements.txt", "web/**", ".github/workflows/check.yml"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install pandas requests satnogs-decoders
+      - run: python tests.py

@@ -13,6 +13,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 Archivo,system-ui,sans-serif}
 .wrap{max-width:820px;margin:0 auto;padding:18px 16px 40px}
 a{color:var(--blue)}
+.back{display:inline-block;padding:6px 0}
 h1{font-size:30px;line-height:1.15;font-weight:650;font-stretch:82%;margin:14px 0 18px}
 h2{font-size:19px;font-weight:650;font-stretch:88%;margin:0 0 4px}
 h3{font-size:15px;font-weight:600;margin:16px 0 0}
@@ -29,29 +30,31 @@ code{font:12.5px ui-monospace,monospace;overflow-wrap:anywhere}
 </head>
 <body>
 <div class="wrap">
-  <a href="./">Back to the satellites</a>
+  <a class="back" href="./">Back to the satellites</a>
   <h1>How good is it?</h1>
   <section><h2>The forecast</h2><p class="soft">Past days are replayed without showing them to the forecast. The AI and a simple average guess the same days, and both are compared with what really happened.</p><div id="forecast">Loading</div></section>
   <section><h2>The detective</h2><p id="marks"></p><ul id="cases"></ul></section>
 </div>
 <script>
 const $ = id => document.getElementById(id), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const val = (v, unit) => unit ? `${v} ${unit}` : `${v}`, mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 const num = v => +v.toPrecision(3) + "", pct = v => Math.round(v * 100) + "%", many = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const day = t => new Date(t * 1e3).toLocaleDateString("en-GB", {timeZone: "UTC", day: "numeric", month: "short", year: "numeric"});
 const RESULT = {better: "AI is better", worse: "Simple average is better", same: "Too close to call", "": "Not enough history"};
+const alarms = (s, got) => { const found = got.filter(x => x.found != null); return got.length && found.length ? [el("p", {textContent: `With sensitivity ${s.sensitivity}, ${pct(mean(got.map(x => x.alarm)))} of the replays raised an event. In a test with added faults, it noticed ${pct(mean(found.map(x => x.found)))} of those that moved a signal by 3 times its usual spread for a day.`})] : []; };
 const row = (left, right, ...kids) => el("li", {}, el("div", {className: "top"}, el("b", {textContent: left}), el("span", {textContent: right})), ...kids.map(t => el("p", {className: "soft"}, t)));
 fetch("data/score.json", {cache: "no-cache"}).then(r => { if (!r.ok) throw new Error(`error ${r.status}`); return r.json(); }).then(d => {
   $("forecast").replaceChildren(...d.forecast.map(s => {
     const got = s.signals.filter(x => x.result), wins = got.filter(x => x.result === "better").length, losses = got.filter(x => x.result === "worse").length;
-    return el("div", {}, el("h3", {textContent: s.name}), el("p", {textContent: s.why || `The AI (${s.by}) is better for ${wins} of ${many(got.length, "signal")}, and worse for ${losses}.`}),
-      el("ul", {}, ...s.signals.map(x => row(x.label, RESULT[x.result], ...(x.result ? [`Typical miss: AI ${num(x.ai)} ${x.unit}, simple average ${num(x.simple)} ${x.unit}. Measured on ${many(x.replays, "replay")}.`,
+    return el("div", {}, el("h3", {textContent: s.name}), el("p", {textContent: s.why || `The AI (${s.by}) is better for ${wins} of ${many(got.length, "signal")}, and worse for ${losses}.`}), ...alarms(s, got),
+      el("ul", {}, ...s.signals.map(x => row(x.label, RESULT[x.result], ...(x.result ? [`Typical miss: AI ${val(num(x.ai), x.unit)}, simple average ${val(num(x.simple), x.unit)}. Measured on ${many(x.replays, "replay")}.`,
         `Readings inside the likely range: AI ${pct(x.ai_in)}, simple average ${pct(x.simple_in)}. The aim is 80%.`] : [])))));
   }));
   if (!d.forecast.length) $("forecast").textContent = "Not measured in the last update.";
   const n = k => d.cases.filter(c => c.mark === k).length, done = d.cases.filter(c => c.mark).length;
   $("marks").textContent = `${many(d.cases.length, "case")} so far. ` + (done ? `A person checked ${done}: ${n("right")} right, ${n("wrong")} wrong, ${n("unclear")} unclear, ${many(n("false alarm"), "false alarm")}.` : "None has been checked by a person yet, so we cannot say how often it is right.") + (d.problem ? " " + d.problem : "");
   $("cases").replaceChildren(...d.cases.map(c => row(`${day(c.start)}: ${c.cause}`, c.mark ? "Marked " + c.mark : "Not checked",
-    `${c.sat}. ${c.signal} read ${c.actual} ${c.unit}, expected ${c.expected} ${c.unit}. ${c.ai ? "Investigated by AI" : "Fixed rules, not AI"}, ${c.confidence} confidence.`, el("code", {textContent: c.id}))));
+    `${c.sat}. ${c.signal} read ${val(c.actual, c.unit)}, expected ${val(c.expected, c.unit)}. ${c.ai ? "Investigated by AI" : "Fixed rules, not AI"}, ${c.confidence} confidence.`, el("code", {textContent: c.id}))));
 }).catch(e => { $("forecast").textContent = `Could not load the results (${e.message}). Reload the page to try again.`; });
 </script>
 </body>

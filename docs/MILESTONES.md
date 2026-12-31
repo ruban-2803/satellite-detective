@@ -10,7 +10,7 @@ Work from top to bottom. Tick a box only after seeing it work on the real link.
 Follow SETUP.md, Part 1.
 - [ ] The link opens on the phone and shows Quetzal-1
 - [x] The page says `Forecast: chronos-3-mini`
-- [ ] A scheduled run has updated the page without me touching it
+- [x] A scheduled run has updated the page without me touching it
 
 ## 2. The AI detective is on
 SETUP.md, Part 2.

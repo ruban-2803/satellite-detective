@@ -7,7 +7,7 @@ Open a link on a phone, pick a satellite, and understand in a minute whether it 
 
 | Job | Where it runs | Cost |
 |---|---|---|
-| Fetch packets, forecast, investigate, build the page | GitHub Actions, every 3 hours | Free for public repositories |
+| Fetch packets, forecast, investigate, build the page | GitHub Actions, about every 3 hours | Free for public repositories |
 | Serve the page | GitHub Pages | Free |
 | Forecast model | Hugging Face model, downloaded and run inside GitHub Actions | Free |
 | Detective's language model | Hugging Face Inference Providers | $0.10 free credit a month, then it falls back to fixed rules |

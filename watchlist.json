@@ -5,6 +5,7 @@
       "name": "Quetzal-1 (recorded 2020)",
       "step": "3h",
       "moments": [
+        {"at": "2020-06-08T12:00", "label": "Battery suddenly low"},
         {"at": "2020-07-14T12:00", "label": "Battery sensors drop out"},
         {"at": "2020-09-10T12:00", "label": "Ordinary day"},
         {"at": "2020-10-27T12:00", "label": "Battery drain after a long silence"},
@@ -15,7 +16,7 @@
   ],
   "history_days": 90,
   "horizon_hours": 48,
-  "sensitivity": 2.5,
+  "sensitivity": 1.5,
   "forecast_signals": 6,
   "max_ai_cases_per_run": 3
 }

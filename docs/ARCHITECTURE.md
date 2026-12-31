@@ -2,7 +2,7 @@
 
 ```
 SatNOGS packets ─┐
-                 ├─► GitHub Actions, every 3 hours: python build.py ─► site/ ─► GitHub Pages ─► phone
+                 ├─► GitHub Actions, about every 3 hours: python build.py ─► site/ ─► GitHub Pages ─► phone
 Quetzal-1 file ──┘        │                        │
                           ▼                        ▼
              Hugging Face forecaster      Hugging Face language model
@@ -28,12 +28,13 @@ The page is plain files. It never talks to SatNOGS or Hugging Face, so no key ca
 | `data/quetzal1.csv.gz` | Recorded Quetzal-1 mission |
 | `data/cases.json` | Every past case. Written by the workflow, not by hand |
 | `data/marks.json` | Your judgement of past cases. Edited by hand |
-| `.github/workflows/update.yml` | The schedule: build and publish |
+| `.github/workflows/update.yml` | The schedule. Three jobs: is an update due, build, publish. Only the last one can change the repository |
+| `.github/workflows/check.yml` | Runs `tests.py` after every code change |
 | `.github/workflows/scout.yml` | The "Find satellites to watch" button |
 
 ## One build, step by step
 1. Bring back `cache/` from the last run: packets, forecast scores and the forecast model. Solved cases come from `data/cases.json`.
-2. For each satellite, download new packets and decode them with `satnogs-decoders`.
+2. For each live satellite, download new packets, then older ones until 90 days are saved, and decode them with `satnogs-decoders`. See "Downloading from SatNOGS" below.
 3. Forecast the last 2 days without showing them to the model, then compare with what happened.
 4. Several readings in a row outside the likely range make an event.
 5. For a new event, the detective loops: pick a check, read the result, pick the next. It stops when a cause fits, or after 7 checks. Solved events are reused.
@@ -43,6 +44,9 @@ The page is plain files. It never talks to SatNOGS or Hugging Face, so no key ca
 
 If a satellite fails, it is skipped and named in the satellite menu. If everything fails, the old site stays online.
 
+## Downloading from SatNOGS
+SatNOGS allows 6 packet requests a minute and sends 25 packets each time, newest first. So the code waits 10.5 seconds between requests, and takes at most one page from every 3 hours: enough for the charts, and gentle. Periods that did not fit in one run are remembered in `cache/frames.sqlite` and continued in the next. In a simulation, the first forecast appears at the first or second update, and a busy satellite has its 90 days after about 43 updates (11 days). A quiet one is complete in a day.
+
 ## Settings in `watchlist.json`
 
 | Setting | Meaning |
@@ -50,7 +54,7 @@ If a satellite fails, it is skipped and named in the satellite menu. If everythi
 | `id` | NORAD number, or `quetzal1` for the recording |
 | `step` (optional) | `1h`, `3h`, `6h` or `1D`. Chosen from the data if left out |
 | `forecast` (optional) | List of signal keys to forecast. The first is shown first |
-| `sensitivity` | Higher means fewer alarms. Can also be set per satellite |
+| `sensitivity` | Higher means fewer alarms. Can also be set per satellite. The "How good is it?" page shows what the current value does. With the simple average, twice the value is used |
 | `moments`, `open_at` | For recordings: the dates to replay, and the one to open on |
 | `history_days` | Days shown for live satellites |
 | `horizon_hours` | How far ahead to forecast |

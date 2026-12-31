@@ -60,7 +60,8 @@ main{display:contents}
 .msg{padding:40px 10px;color:var(--soft);max-width:60ch}
 .source{color:var(--soft);font-size:13.5px;margin:6px 0 0}
 details{margin-top:8px;font-size:14px}
-summary{cursor:pointer;color:var(--soft)}
+summary{cursor:pointer;color:var(--soft);padding:6px 0}
+.link{border:0;background:none;padding:4px 0;text-decoration:underline;color:var(--blue)}
 .tbl{max-height:260px;overflow:auto;margin-top:8px}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 td,th{text-align:right;padding:4px 10px;border-bottom:1px solid var(--grid);font-weight:400}
@@ -73,7 +74,7 @@ h2{font-size:19px;font-weight:650;font-stretch:88%;margin:0}
 .card .top{display:flex;align-items:baseline;gap:8px}
 .card .top b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .val{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
-.card .x{border:0;background:none;color:var(--soft);padding:0 4px;font-size:18px;line-height:1}
+.card .x{border:0;background:none;color:var(--soft);padding:9px 12px;margin:-8px -10px -8px -4px;font-size:18px;line-height:1}
 .det .lead{margin:8px 0 14px}
 .det ol{list-style:none;margin:16px 0 0;padding:0}
 .det li{position:relative;padding:0 0 16px 34px}
@@ -95,7 +96,7 @@ h2{font-size:19px;font-weight:650;font-stretch:88%;margin:0}
 .mark:hover::before{background:var(--ink)}
 .mark[aria-pressed=true]::before{background:var(--blue)}
 .fine{color:var(--soft);font-size:13.5px;margin:22px 0 0;max-width:80ch}.fine+.fine{margin-top:8px}
-.fine a{color:inherit}
+.fine a{color:inherit;display:inline-block;padding:4px 0}
 .det .problem{color:var(--soft)}
 .others .menu{left:auto;right:0}
 @media (max-width:600px){.settings select{font-size:16px}.menu input{font-size:16px}.strip{padding:10px 12px 8px}}
@@ -155,14 +156,15 @@ const $ = id => document.getElementById(id), css = n => getComputedStyle(documen
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const utc = (t, o) => new Date(t * 1e3).toLocaleString("en-GB", {timeZone: "UTC", ...o});
 const day = t => utc(t, {day: "numeric", month: "short", year: "numeric"}), dayTime = t => utc(t, {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
-const fmt = v => v == null ? "none" : Math.abs(v) >= 100 ? v.toFixed(0) : +v.toFixed(2) + "";
+const big = v => new Intl.NumberFormat("en", {notation: "compact", maximumSignificantDigits: 6}).format(v);
+const fmt = v => v == null ? "none" : Math.abs(v) >= 1e5 ? big(v) : Math.abs(v) >= 100 ? v.toFixed(0) : +v.toFixed(2) + "";
 const unit = (v, s) => s.unit ? `${fmt(v)} ${s.unit}` : fmt(v);
 const ago = t => { const m = Math.max(0, Date.now() / 6e4 - t / 60), n = m < 90 ? [m, "minute"] : m < 2880 ? [m / 60, "hour"] : [m / 1440, "day"], k = Math.round(n[0]); return `${k} ${n[1]}${k === 1 ? "" : "s"} ago`; };
 let index, D, S = {}, V, plots = [], asked = 0;
 
 const load = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const save = () => { try { localStorage.setItem("sat:" + D.id, JSON.stringify(S)); localStorage.setItem("sat", JSON.stringify({id: D.id})); } catch {} };
-const getJSON = async path => { const r = await fetch(path, {cache: "no-cache"}); if (!r.ok) throw new Error(`Could not load ${path} (error ${r.status}). Reload the page to try again.`); return r.json(); };
+const getJSON = async path => { const r = await fetch(path, {cache: "no-cache"}).catch(() => { throw new Error("Could not load the readings. Check your connection, then reload the page."); }); if (!r.ok) throw new Error(`Could not load ${path} (error ${r.status}). Reload the page to try again.`); return r.json(); };
 const signal = k => D.signals.find(s => s.key === k), timeAt = i => D.start + i * D.step;
 
 /* ---- menus ---- */
@@ -190,7 +192,8 @@ menu($("addBtn"), $("addMenu"), () => $("addList").replaceChildren(...D.signals.
 /* ---- choosing ---- */
 async function choose(id) {
   const mine = ++asked, d = await getJSON(`data/${id}.json`).catch(e => fail(e.message)); if (!d || mine !== asked) return;
-  D = d; S = {days: "14", signal: D.forecast[0], others: D.signals.map(s => s.key).filter(k => D.values[k]).slice(0, 7), ...load("sat:" + D.id)};
+  const latest = d.moments[d.open].forecasts;
+  D = d; S = {days: "14", signal: D.forecast.find(k => latest[k].event) || D.forecast[0], others: D.signals.map(s => s.key).filter(k => D.values[k]).slice(0, 7), ...load("sat:" + D.id)};
   if (!D.forecast.includes(S.signal)) S.signal = D.forecast[0];
   S.others = S.others.filter(k => signal(k) && D.values[k]);
   if (D.live || !D.moments[S.moment]) S.moment = D.open;
@@ -222,7 +225,7 @@ function mission() {
 /* ---- charts ---- */
 const xAxis = () => ({stroke: css("--soft"), font: "13px Archivo", grid: {stroke: css("--grid"), width: 1}, ticks: {show: false}, space: 90, size: 30,
   values: (u, v, _, __, inc) => v.map(t => utc(t, inc >= 86400 ? {day: "numeric", month: "short"} : {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}))});
-const yAxis = (size, space) => ({stroke: css("--soft"), font: "13px Archivo", grid: {stroke: css("--grid"), width: 1}, ticks: {show: false}, size, space, values: (_, t) => t.map(x => +x.toFixed(4) + "")});
+const yAxis = (size, space) => ({stroke: css("--soft"), font: "13px Archivo", grid: {stroke: css("--grid"), width: 1}, ticks: {show: false}, space, size: (_, t) => Math.max(size, 14 + 7.5 * Math.max(0, ...(t || []).map(x => x.length))), values: (_, t) => t.map(x => Math.abs(x) >= 1e5 ? big(x) : +x.toFixed(4) + "")});
 const utcDate = t => { const d = new Date(t * 1e3); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes()); };
 const sync = {key: "time", setSeries: false};
 const touch = u => u.over.addEventListener("touchmove", e => { const r = u.over.getBoundingClientRect(), t = e.touches[0]; u.setCursor({left: t.clientX - r.left, top: t.clientY - r.top}); }, {passive: true});
@@ -248,7 +251,8 @@ function mainChart() {
       const w = v.times.length > 1 ? x(v.times[1]) - x(v.times[0]) : width; g.fillStyle = css("--heard"); v.heard.forEach((n, i) => { if (n) g.fillRect(x(v.times[i]), top + height - 7 * r, w + .5, 7 * r); });
       g.strokeStyle = g.fillStyle = css("--soft"); g.lineWidth = r; g.font = `${12.5 * r}px Archivo`; g.textBaseline = "top";
       const line = (i, label, right) => { const X = Math.round(x(v.times[i])); g.beginPath(); g.moveTo(X, top); g.lineTo(X, top + height); g.stroke(); g.textAlign = right ? "right" : "left"; g.fillText(label, X + (right ? -6 : 6) * r, top + 4 * r); };
-      line(v.n, D.live ? "Latest" : "Now", v.end === v.now); if (start != null && start >= 0) { g.setLineDash([3 * r, 4 * r]); line(start, "Forecast starts", true); } g.restore(); }],
+      const label = D.live ? "Latest" : "Now", tight = x(v.times[v.n]) + g.measureText(label).width + 12 * r > left + width; // no room on the right, so write it on the left
+      line(v.n, label, tight); if (start != null && start >= 0) { g.setLineDash([3 * r, 4 * r]); line(start, tight && x(v.times[v.n]) - x(v.times[start]) < g.measureText(label).width + 12 * r ? "" : "Forecast starts", true); } g.restore(); }],
     draw: [u => { const g = u.ctx, r = devicePixelRatio; v.odd.forEach(i => { if (v.actual[i] == null) return; g.beginPath(); g.arc(u.valToPos(v.times[i], "x", true), u.valToPos(v.actual[i], "y", true), 4.5 * r, 0, 7); g.fillStyle = css("--odd"); g.fill(); g.lineWidth = 2 * r; g.strokeStyle = css("--panel"); g.stroke(); }); }],
     setCursor: [u => { const i = u.cursor.idx; if (i == null || u.cursor.left < 0) return tip.style.display = "none";
       const got = v.actual[i] ?? v.later[i], rows = [dayTime(v.times[i]) + " UTC", got == null ? (i > v.n && D.live ? "Not yet" : "Not heard") : "Actual " + unit(got, s)]; if (v.mid[i] != null) rows.push("Forecast " + unit(v.mid[i], s), `Likely ${fmt(v.low[i])} to ${unit(v.high[i], s)}`); if (v.odd.has(i)) rows.push("Odd reading");
@@ -277,10 +281,10 @@ $("tblBox").ontoggle = table;
 /* ---- detective ---- */
 function detective() {
   const f = V.f, s = signal(S.signal), e = f.event, c = f.case;
-  if (f.problem) return $("lead").textContent = "There is no forecast to compare with here.";
-  if (!e) {
-    const other = D.forecast.filter(k => D.moments[S.moment].forecasts[k].event);
-    $("lead").textContent = (f.odd.length ? `${f.odd.length} odd ${f.odd.length > 1 ? "readings" : "reading"}, but not enough in a row to call it an event.` : `${s.label} matches the forecast here.`) + (other.length ? " Something odd was found in: " + other.map(k => signal(k).label).join(", ") + "." : " No other forecast signal looks odd either.");
+  const other = D.forecast.filter(k => k !== S.signal && D.moments[S.moment].forecasts[k].event);
+  const jump = other.flatMap((k, i) => [i ? ", " : "", el("button", {className: "link", textContent: signal(k).label, onclick: () => { $("signal").value = S.signal = k; draw(); }})]);
+  if (f.problem || !e) {
+    $("lead").replaceChildren((f.problem ? "There is no forecast to compare with here." : f.odd.length ? `${f.odd.length} odd ${f.odd.length > 1 ? "readings" : "reading"}, but not enough in a row to call it an event.` : `${s.label} matches the forecast here.`), ...(other.length ? [" Something odd was found in: ", ...jump, "."] : f.problem ? [] : [" No other forecast signal looks odd either."]));
     return; }
   $("lead").textContent = `From ${dayTime(timeAt(e.start))} UTC, ${s.label.toLowerCase()} did not match the forecast. It read ${unit(e.actual, s)}, and the forecast expected ${unit(e.expected, s)}.`;
   const v = c.verdict; $("verdict").append(el("div", {className: "verdict"}, el("h3", {textContent: v.cause}), el("p", {textContent: v.explanation}), ...(v.next ? [el("p", {textContent: "Look at next: " + v.next})] : []),

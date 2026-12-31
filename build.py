@@ -1,5 +1,5 @@
 """Builds the whole website into site/. GitHub runs this on a schedule: python build.py"""
-import json, os, shutil, sys
+import json, os, shutil, sys, time
 
 import pandas as pd
 
@@ -13,7 +13,29 @@ CASES = KEPT if os.getenv("GITHUB_ACTIONS") else data.CACHE / "cases.json"  # a 
 NEW = data.CACHE / "new_cases.json"  # read by notify.py
 MARKED = ROOT / "data" / "marks.json"
 MARKS = ("right", "wrong", "unclear", "false alarm")
-CONFIG = json.loads((ROOT / "watchlist.json").read_text())
+CONFIG = {"history_days": 90, "horizon_hours": 48, "sensitivity": 1.5, "forecast_signals": 6, "max_ai_cases_per_run": 3} | data.read_json("watchlist.json")
+SATNOGS_PAGES, SATNOGS_MINUTES = 80, 16  # the most to ask from SatNOGS in one run, shared by all live satellites
+
+
+def watched():
+    """The satellites to build, and the entries that cannot be used, with the reason. The list is edited by hand."""
+    good, bad = [], []
+    for i, e in enumerate(CONFIG.get("satellites") or [], 1):
+        e = dict(e) if isinstance(e, dict) else {}
+        e["id"] = str(e.get("id", "")).strip()
+        e["name"] = str(e.get("name") or e["id"] or f"Entry {i}")
+        if e["id"] != data.RECORDED and not e["id"].isdigit():
+            why = f"The id must be the NORAD number, not \"{e['id']}\"."
+        elif e["id"] in [g["id"] for g in good]:
+            why = "It is in the list twice."
+        elif e.get("step") not in (None, *ai.HOURS):
+            why = f"The step must be one of {', '.join(ai.HOURS)}."
+        else:
+            good.append(e)
+            continue
+        bad.append({"name": e["name"], "why": why})
+        print(f"::warning file=watchlist.json::{e['name']} was left out. {why}")
+    return good, bad
 
 
 def clean(values):
@@ -23,7 +45,7 @@ def clean(values):
 def pick_forecast_signals(entry, signals):
     if entry.get("forecast"):
         return [k for k in entry["forecast"] if any(s["key"] == k for s in signals)]
-    useful = [s["key"] for s in signals if s["changes"] and s["role"] not in ("reset", "sensor_error")]
+    useful = [s["key"] for s in signals if s["changes"] and not s["counter"] and s["role"] not in ("reset", "sensor_error")]
     return useful[:CONFIG["forecast_signals"]]
 
 
@@ -46,6 +68,10 @@ def solve(sat, channel, event, step, saved, budget):
     finally:
         ai.LLM_KEY = key_backup
     start, verdict = steps[0], next(s for s in steps if s["type"] == "verdict")
+    if want_ai:
+        print(f"  {channel}: the detective used {verdict['tokens']} tokens")
+        if any(w in s["text"] for s in steps if s["type"] == "note" for w in ("credit has run out", "key was refused")):
+            budget["left"] = 0  # the next case would fail the same way
     saved[key] = {"ai": verdict["ai"], "by": start["by"] if verdict["ai"] else "Fixed rules, not AI", "verdict": verdict,
                   "steps": [s for s in steps if s["type"] == "step"], "note": next((s["text"] for s in steps if s["type"] == "note"), ""),
                   "actual": float(f"{event['actual']:.4g}"), "expected": float(f"{event['expected']:.4g}")}
@@ -54,6 +80,8 @@ def solve(sat, channel, event, step, saved, budget):
 
 def read_marks():
     """Marks a person gave, and what is wrong with the file, if anything. It is edited by hand, so a typo must not stop the build."""
+    if not MARKED.exists():
+        return {}, ""
     try:
         marks = {k: str(v).strip().lower() for k, v in json.loads(MARKED.read_text()).items()}
     except (OSError, ValueError, AttributeError):
@@ -75,11 +103,11 @@ def past_cases(saved, names, marks):
     return sorted(out, key=lambda c: -c["start"])
 
 
-def build_satellite(entry, saved, budget):
+def build_satellite(entry, saved, budget, pages):
     sat, live, note = entry["id"], entry["id"] != data.RECORDED, ""
     if live:
         try:
-            print(f"  {data.refresh(sat)} new packets")
+            print(f"  {data.refresh(sat, CONFIG['history_days'], pages)} new packets")
         except data.DataError as e:
             note = str(e)  # carry on with what is already saved
             print("  " + note)
@@ -111,7 +139,7 @@ def build_satellite(entry, saved, budget):
             first = f["check"].index[0]
             actual = ai.grid(series, step, first, when)
             usual = ai.grid(series, step, first - pd.Timedelta(days=21), first).iloc[:-1]
-            odd, event = ai.surprises(actual, f["check"], usual if usual.notna().sum() > 5 else series, sens)
+            odd, event = ai.surprises(actual, f["check"], usual if usual.notna().sum() > 5 else series, sens * (1 if f["by"] != ai.SIMPLE else ai.SIMPLE_FACTOR))
             band = pd.concat([f["check"], f["ahead"]])
             band = band[band.index.isin(index)]
             forecasts[channel] = {
@@ -145,12 +173,14 @@ def main():
     (out / "data").mkdir()
     saved = next((json.loads(p.read_text()) for p in (CASES, KEPT) if p.exists()), {})
     known, scores = set(saved), []
-    budget, listed, failed = {"left": CONFIG["max_ai_cases_per_run"]}, [], []
-    for entry in CONFIG["satellites"]:
-        entry["id"] = str(entry["id"])
+    entries, failed = watched()
+    budget, listed = {"left": CONFIG["max_ai_cases_per_run"]}, []
+    data.stop_at = time.monotonic() + SATNOGS_MINUTES * 60
+    pages = max(3, min(data.MAX_PAGES, SATNOGS_PAGES // max(1, sum(e["id"] != data.RECORDED for e in entries))))
+    for entry in entries:
         print(entry["name"])
         try:
-            result = build_satellite(entry, saved, budget)
+            result = build_satellite(entry, saved, budget, pages)
         except data.DataError as e:
             print(f"  skipped: {e}")
             failed.append({"name": entry["name"], "why": str(e)})
@@ -165,7 +195,7 @@ def main():
             cases = [f"{c}: {f['case']['verdict']['cause']}" for c, f in m["forecasts"].items() if f.get("case")]
             print(f"  {m['label']}: {'; '.join(cases) or 'nothing odd'}")
         try:
-            scores.append(score.measure(result, CONFIG["horizon_hours"]))
+            scores.append(score.measure(result, CONFIG["horizon_hours"], entry.get("sensitivity", CONFIG["sensitivity"])))
         except Exception as e:  # the score is an extra, the site matters more
             print(f"  not scored: {type(e).__name__}: {e}")
     if not listed:

@@ -2,30 +2,45 @@ name: Update the website
 
 on:
   schedule:
-    - cron: "23 */3 * * *"   # every 3 hours, UTC. GitHub may start it late.
-  workflow_dispatch:          # the "Run workflow" button
+    - cron: "23 * * * *"   # GitHub skips many scheduled runs, so ask every hour. The first job stops early if the page is fresh.
+  workflow_dispatch:       # the "Run workflow" button
   push:
     branches: [main]
     paths-ignore: ["docs/**", "*.md"]
 
 permissions:
-  contents: write   # to keep past cases in data/cases.json
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: website
   cancel-in-progress: false
 
 jobs:
-  build:
+  due:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.age.outputs.run }}
+    steps:
+      - name: Is the page older than about 3 hours?
+        id: age
+        env:
+          PAGE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/index.json
+        run: |
+          built=$(curl -fsS --max-time 20 "$PAGE" | jq -er .built) || built=0
+          minutes=$(( ($(date +%s) - built) / 60 ))
+          echo "The page is $minutes minutes old"
+          if [ "$GITHUB_EVENT_NAME" != schedule ] || [ "$minutes" -ge 160 ]; then echo "run=true"; else echo "run=false"; fi | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: due
+    if: needs.due.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
@@ -36,8 +51,8 @@ jobs:
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements.txt
 
-      - name: Bring back saved packets, cases and the AI model
-        uses: actions/cache@v6
+      - name: Bring back saved packets and the AI model
+        uses: actions/cache/restore@v6
         with:
           path: |
             cache
@@ -46,21 +61,58 @@ jobs:
           restore-keys: state-
 
       - name: Build the website
+        timeout-minutes: 45
         run: python build.py
         env:
           SATNOGS_TOKEN: ${{ secrets.SATNOGS_TOKEN }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
 
+      - name: Save packets, even when the build failed
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            cache
+            ~/.cache/huggingface
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
+
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cases
+          path: |
+            data/cases.json
+            cache/new_cases.json
+          retention-days: 7
+
+  publish:   # the only job that may change anything. It runs none of the downloaded libraries
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write   # to keep past cases in data/cases.json
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - name: Publish
         id: deploy
         uses: actions/deploy-pages@v5
 
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/download-artifact@v8
+        with:
+          name: cases
+          path: new
       - name: Keep new cases in the repository
         run: |
-          [ -f data/cases.json ] || exit 0
+          cp new/data/cases.json data/cases.json
           git add data/cases.json
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
@@ -70,7 +122,7 @@ jobs:
           git push
       - name: Send a phone message about new events
         continue-on-error: true
-        run: python notify.py
+        run: python3 notify.py new/cache/new_cases.json
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}

@@ -14,6 +14,12 @@
 | 28 Dec 2026 | Keep `amazon/chronos-3-mini` | On Quetzal-1 it beat the simple average for 5 of 6 signals, and the sixth was too close to call |
 | 28 Dec 2026 | Past cases live in `data/cases.json`, committed by the workflow | They survive when GitHub clears its cache. The cost: the workflow can write to the repository, and a local copy needs `git pull` |
 | 28 Dec 2026 | Marks are typed into `data/marks.json` | Can be edited on GitHub from a phone, without a login or a server for the page |
+| 31 Dec 2026 | At most one page of packets from every 3 hours, 10.5 seconds apart | SatNOGS allows 6 requests a minute. Reading every packet of a busy satellite would never catch up |
+| 31 Dec 2026 | `sensitivity` 1.5 instead of 2.5 | Measured on all of Quetzal-1 with the AI forecast: it notices 80% of added faults (3 times the usual spread, one day long) instead of 51%, and raises events for about 11 separate incidents in 207 days |
+| 31 Dec 2026 | The simple average needs twice the surprise | At the same sensitivity it raises 4 to 6 times as many events |
+| 31 Dec 2026 | The language model thinks at `low` effort | Its default is `high`, which could use up the reply limit and the free credit. Change it with `LLM_EFFORT` |
+| 31 Dec 2026 | Ask GitHub for a run every hour, and stop early if the page is less than about 3 hours old | GitHub started only 8 of about 23 scheduled runs in 3 days |
+| 31 Dec 2026 | The build job cannot write to the repository. A separate job publishes | The build runs downloaded libraries, so it should not be able to change anything |
 
 ## Still open
 - Which 3 live satellites (Milestone 3)

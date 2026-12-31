@@ -1,75 +1,271 @@
 """Quick checks with stand-ins for SatNOGS and the AI models, so no keys or downloads are needed: python tests.py"""
-import json, os, tempfile
+import contextlib, io, json, os, shutil, tempfile, types
 from pathlib import Path
 
-os.environ.update(FORECAST_MODEL="none", HF_TOKEN="", LLM_KEY="", SATNOGS_TOKEN="test")
+os.environ.update(FORECAST_MODEL="none", HF_TOKEN="", LLM_KEY="", SATNOGS_TOKEN="secret-key")
 
 import numpy as np
 import pandas as pd
+from satnogsdecoders import decoder
 
 import data
 import ai
 import build
 import notify
+import scout
 import score
 
 TMP = Path(tempfile.mkdtemp())
-data.CACHE = TMP
-build.SITE, build.CASES, build.KEPT, build.NEW, build.MARKED = (TMP / n for n in ("site", "cases.json", "kept.json", "new.json", "marks.json"))
-score.SCORES = TMP / "scores.json"
-real_get = data._get
-data.time.sleep = lambda s: None  # no pauses needed: nothing here talks to SatNOGS
+REAL_NOW = pd.Timestamp.now("UTC").floor("s")
+SAT = {"status": "in orbit", "telemetries": [{"decoder": "test"}], "is_frequency_violator": False}
 
 
-def fake_satnogs(url, params=None, token=False):
-    if "/satellites/" in url:
-        sat = {"name": "Testsat", "norad_cat_id": 1, "status": "in orbit", "telemetries": [{"decoder": "test"}], "is_frequency_violator": False}
-        return [sat, {**sat, "name": "Gone", "norad_cat_id": 2, "status": "re-entered"},
-                {**sat, "name": "Violator", "norad_cat_id": 3, "is_frequency_violator": True}]
-    if (params or {}).get("satellite") != "1":
-        return {"results": [], "next": None}
-    # 40 days of hourly packets. The battery drops for the last 12 hours.
-    times = pd.date_range(end=pd.Timestamp.now("UTC").floor("h"), periods=960, freq="1h")
-    return {"next": None, "results": [{"timestamp": t.isoformat(), "frame": f"{i:04x}"} for i, t in enumerate(times)]}
+class Clock:
+    """Time that only moves when the code waits."""
+    def __init__(self):
+        self.t = 0.0
+
+    def sleep(self, seconds):
+        self.t += seconds
+
+    monotonic = lambda self: self.t
+    time = lambda self: REAL_NOW.timestamp() + self.t
 
 
-class FakeDecoder:
+class Reply:
+    def __init__(self, status, body=None, headers=None):
+        self.status_code, self.body, self.headers, self.ok = status, body, headers or {}, status < 400
+
+    def json(self):
+        if self.body is None:
+            raise ValueError
+        return self.body
+
+
+class Satnogs:
+    """Behaves like db.satnogs.org: 25 packets a page, newest first, and a refusal after 6 requests in a minute."""
+    def __init__(self, sats):
+        self.sats, self.asked, self.refused, self.down = sats, [], 0, False
+
+    def get(self, url, params=None, headers=None, timeout=None, allow_redirects=True):
+        if self.down:
+            raise data.requests.ConnectionError("down")
+        if "/satellites/" in url:
+            return Reply(200, [{**SAT, "norad_cat_id": int(k), "name": f"Sat {k}"} for k in self.sats]
+                         + [{**SAT, "norad_cat_id": 900, "name": "Gone", "status": "re-entered"}, {**SAT, "norad_cat_id": 901, "name": "Violator", "is_frequency_violator": True}])
+        assert headers["Authorization"] == "Token secret-key" and url.startswith("https:")
+        now = data.time.monotonic()
+        recent = [t for t in self.asked if t > now - 60]
+        if len(recent) >= 6:
+            self.refused += 1
+            return Reply(429, {}, {"Retry-After": str(int(60 - now + recent[0]) + 1)})
+        self.asked.append(now)
+        t = self.sats.get(params["satellite"], pd.DatetimeIndex([], tz="UTC"))
+        t = t[(t >= pd.Timestamp(params["start"])) & (t <= min(pd.Timestamp(params["end"]), data.utc_now()))][-25:][::-1]
+        return Reply(200, {"next": None, "results": [{"timestamp": x.isoformat().replace("+00:00", "Z"), "frame": f"{int(x.timestamp()):x}"} for x in t]})
+
+
+@contextlib.contextmanager
+def world(sats, now=REAL_NOW):
+    """A clean cache, a fake clock and a fake SatNOGS."""
+    keep = data.CACHE, data.time, data.utc_now, data.requests.get, data._decoder_class, decoder.get_fields, build.time
+    shutil.rmtree(TMP, ignore_errors=True)
+    TMP.mkdir()
+    build.SITE, build.CASES, build.KEPT, build.NEW, build.MARKED = (TMP / n for n in ("site", "cases.json", "kept.json", "new.json", "marks.json"))
+    server, clock = Satnogs(sats), Clock()
+    data.CACHE, score.SCORES, data.time, build.time = TMP, TMP / "scores.json", clock, clock
+    server.now, data.utc_now = now, lambda: server.now + pd.Timedelta(seconds=int(clock.t))
+    data.requests.get, data._decoder_class, decoder.get_fields = server.get, lambda name: Decoder, fields
+    data._tables.clear(), ai.forecast.cache_clear()
+    try:
+        yield server, clock
+    finally:
+        data.CACHE, data.time, data.utc_now, data.requests.get, data._decoder_class, decoder.get_fields, build.time = keep
+        data._next_request, data.stop_at = 0.0, float("inf")
+        data._tables.clear(), ai.forecast.cache_clear()
+
+
+class Decoder:
+    calls = 0
+
     @staticmethod
     def from_bytes(raw):
+        Decoder.calls += 1
+        if raw == b"\xff":
+            raise ValueError("damaged")
         return int.from_bytes(raw, "big")
 
 
-def fake_fields(i):
-    wave = np.sin(i / 24 * 2 * np.pi)
-    return {"batt_volt": (6.5 if i >= 948 else 8) + .1 * wave + .001 * (i % 7), "panel_current": 100 + 50 * wave + i % 5,
-            "batt_temp": 10 + 5 * wave + .1 * (i % 3), "callsign": 5}
+def fields(t):
+    """Readings at a time: daily waves, and a battery that drops in the last 12 hours."""
+    wave, low = np.sin(t / 86400 * 2 * np.pi), t > REAL_NOW.timestamp() - 12 * 3600
+    return {"batt_volt": (6.5 if low else 8) + .1 * wave + .001 * (t % 7), "panel_current": 100 + 50 * wave + t % 5, "batt_temp": 10 + 5 * wave + .1 * (t % 3),
+            "uptime": t - 1.6e9, "callsign": 5}
 
 
-def test_live_satellite_builds_and_broken_one_is_skipped():
-    from satnogsdecoders import decoder
-    data._get, data._decoder_class, decoder.get_fields = fake_satnogs, lambda name: FakeDecoder, fake_fields
-    assert [s["id"] for s in data.satellites()[0]] == ["quetzal1", "1"]
-    build.CONFIG = {**build.CONFIG, "satellites": [{"id": 1, "name": "Testsat"}, {"id": 99, "name": "Broken"}]}
-    build.main()
-    index = json.loads((build.SITE / "data" / "index.json").read_text())
-    assert [s["id"] for s in index["satellites"]] == ["1"] and index["failed"][0]["name"] == "Broken"
-    page = json.loads((build.SITE / "data" / "1.json").read_text())
-    assert page["live"] and page["packets"] == 960 and "callsign" not in [s["key"] for s in page["signals"]]
-    assert page["moments"][0]["forecasts"]["batt_volt"]["case"]["verdict"]["cause"]
-    new = json.loads(build.NEW.read_text())
-    assert [c["signal"] for c in new] == ["Batt volt"] and "Testsat: batt volt read" in notify.message(new)
-    build.MARKED.write_text(json.dumps({new[0]["id"]: "False alarm"}))
-    build.main()
-    scores = json.loads((build.SITE / "data" / "score.json").read_text())
-    assert json.loads(build.NEW.read_text()) == [], "the same event must not be reported twice"
-    assert scores["cases"][0]["mark"] == "false alarm" and scores["problem"] == ""
+def packets(per_day, days=100, end=REAL_NOW):
+    return pd.date_range(end=end, periods=int(per_day * days), freq=pd.Timedelta(days=1) / per_day)
 
 
-def test_typo_in_marks_does_not_stop_the_build():
+def quiet(f, *args):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        result = f(*args)
+    return result, out.getvalue()
+
+
+def page(sat):
+    return json.loads((build.SITE / "data" / f"{sat}.json").read_text())
+
+
+# ---------- downloading ----------
+
+def test_busy_satellite_fills_90_days_without_breaking_the_limit():
+    with world({"1": packets(1500)}) as (server, clock):
+        runs = 0
+        while runs < 60:
+            data.refresh("1", 90)
+            runs += 1
+            if not data._db().execute("select 1 from todo").fetchone():
+                break
+            server.now += pd.Timedelta(hours=9) - pd.Timedelta(seconds=int(clock.t) % 3600)
+        t = pd.to_datetime([r[0] for r in data._db().execute("select t from frames")], format="ISO8601")
+        slots = pd.Series(1, t).resample("3h").count()
+        assert server.refused == 0, "went over 6 requests a minute"
+        assert (slots > 0).all() and len(slots) >= 90 * 8, "there are holes in the history"
+        assert runs < 60 and max(slots) <= 60, "downloaded far more than one page a slot"
+
+
+def test_history_continues_after_an_interruption():
+    with world({"1": packets(1500)}) as (server, clock):
+        data.refresh("1", 90, pages=5)
+        server.now += pd.Timedelta(days=6)  # a long outage on our side
+        server.sats["1"] = packets(1500, end=server.now)
+        for _ in range(40):
+            data.refresh("1", 90)
+        t = pd.to_datetime([r[0] for r in data._db().execute("select t from frames")], format="ISO8601")
+        assert (pd.Series(1, t).resample("3h").count() > 0).all()
+
+
+def test_quiet_satellite_needs_few_requests():
+    with world({"1": packets(4)}) as (server, clock):
+        data.refresh("1", 90)
+        first = len(server.asked)
+        data.refresh("1", 90)
+        assert first <= 16 and len(server.asked) - first <= 2
+
+
+def test_waits_when_told_to_and_reports_problems():
+    with world({"1": packets(100)}) as (server, clock):
+        server.asked = [0.0] * 6  # someone else used up this minute
+        assert data.refresh("1", 90) > 0 and server.refused >= 1
+        assert len(data.table("1")) > 0
+        server.down = True
+        try:
+            data.refresh("1", 90)
+            assert False, "should have raised"
+        except data.DataError as e:
+            assert "Could not reach" in str(e) and "secret" not in str(e)
+        assert len(data.table("1")) > 0, "saved packets must stay usable"
+        data.requests.get = lambda *args, **kwargs: Reply(200)
+        try:
+            data.refresh("1", 90)
+            assert False, "should have raised"
+        except data.DataError as e:
+            assert "does not understand" in str(e)
+
+
+def test_packets_are_decoded_once_and_old_ones_deleted():
+    with world({"1": packets(20)}) as (server, clock):
+        data.refresh("1", 90)
+        con = data._db()
+        con.execute("insert into frames(sat, t, frame) values('1', ?, 'ff')", (data._iso(server.now),))
+        con.execute("insert into frames(sat, t, frame) values('1', ?, 'not hex')", (data._iso(server.now),))
+        con.commit()
+        Decoder.calls = 0
+        n = len(data.table("1"))
+        assert n > 0 and Decoder.calls == n + 1, "damaged packets must be left out"
+        data._tables.clear()
+        assert len(data.table("1")) == n and Decoder.calls == n + 1, "decoded twice"
+        con.execute("update decoded set by='older version'")
+        con.commit()
+        con.close()
+        data._tables.clear()
+        assert len(data.table("1")) == n and Decoder.calls == 2 * (n + 1)
+        server.now += pd.Timedelta(days=data.KEEP_DAYS + 95)
+        data.refresh("1", 90)
+        assert data._db().execute("select count(*) from frames").fetchone() == (0,)
+
+
+# ---------- building ----------
+
+def test_live_satellites_build_and_problems_stay_small():
+    with world({"1": packets(100), "2": packets(6), "3": packets(100, days=1)}) as (server, clock):
+        build.CONFIG = {**build.CONFIG, "satellites": [{"id": 1, "name": "One"}, {"id": "2"}, {"id": "3", "name": "New"}, {"id": 99, "name": "Unknown"},
+                                                       {"id": "NORAD-ID", "name": "Example"}, {"name": "No id"}, {"id": 1, "name": "Twice"}, {"id": 4, "step": "2h"}, "text"]}
+        (_, log) = quiet(build.main)
+        index = json.loads((build.SITE / "data" / "index.json").read_text())
+        assert [s["name"] for s in index["satellites"]] == ["One", "2", "New"], index
+        assert [f["name"] for f in index["failed"]] == ["Example", "No id", "Twice", "4", "Entry 9", "Unknown"], index["failed"]
+        assert server.refused == 0 and clock.t < 17 * 60
+        one = page(1)
+        assert one["live"] and one["moments"][0]["forecasts"]["batt_volt"]["case"]["verdict"]["cause"]
+        assert "uptime" not in one["forecast"] and "callsign" not in [s["key"] for s in one["signals"]]
+        assert "yet" in page(3)["moments"][0]["forecasts"]["batt_volt"]["problem"]
+        new = json.loads(build.NEW.read_text())
+        assert "One: batt volt read" in notify.message(new)
+        build.MARKED.write_text(json.dumps({new[0]["id"]: "False alarm"}))
+        quiet(build.main)
+        scores = json.loads((build.SITE / "data" / "score.json").read_text())
+        assert json.loads(build.NEW.read_text()) == [], "the same event must not be reported twice"
+        assert [c["mark"] for c in scores["cases"] if c["id"] == new[0]["id"]] == ["false alarm"] and scores["problem"] == ""
+        server.down, saved = True, page(1)["packets"]
+        quiet(build.main)
+        assert "Could not reach" in page(1)["note"] and page(1)["packets"] == saved
+
+
+def test_typos_in_settings_are_explained():
+    keep, data.ROOT = data.ROOT, TMP
+    try:
+        (TMP / "watchlist.json").write_text('{\n "satellites": [\n  {"id": 1}\n  {"id": 2}\n ]\n}')
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            try:
+                data.read_json("watchlist.json")
+                assert False, "should have stopped"
+            except SystemExit:
+                pass
+        assert "line=4" in out.getvalue() and "watchlist.json has a typo" in out.getvalue()
+    finally:
+        data.ROOT = keep
+    build.MARKED = TMP / "marks.json"
     build.MARKED.write_text('{"a": "right",}')
     assert build.read_marks()[0] == {} and "could not be read" in build.read_marks()[1]
     build.MARKED.write_text('{"a": "rihgt"}')
     assert "Not understood" in build.read_marks()[1]
+
+
+def test_scout_ranks_by_days_heard():
+    burst = pd.date_range(end=REAL_NOW, periods=60, freq="10s")  # one busy pass, never heard before
+    with world({"1": packets(100), "2": burst, "3": packets(100, end=REAL_NOW - pd.Timedelta(days=5)), "4": packets(1)}) as (server, clock):
+        _, out = quiet(scout.main)
+        table = [r.split(" | ") for r in out.splitlines() if r.startswith("| ") and "NORAD" not in r]
+        assert {r[0] for r in table} == {"| 1", "| 4"} and table[0][2] == "7", out
+        assert "uptime" not in out.lower() and '{ "id": "1", "name": "Sat 1" }' in out and server.refused == 0
+
+
+# ---------- forecasting ----------
+
+def test_failed_forecast_uses_the_simple_average():
+    def broken(*args, **kwargs):
+        raise ValueError("test")
+    ai._pipe = types.SimpleNamespace(predict_df=broken)
+    ai.forecast.cache_clear()
+    try:
+        f, _ = quiet(ai.forecast, "quetzal1", "battery_voltage", "2020-09-10T12:00", "3h", 48, 0)
+    finally:
+        ai._pipe = None
+        ai.forecast.cache_clear()
+    assert f["by"] == "Simple average, not AI" and "ValueError" in f["why"] and len(f["ahead"]) == 16
 
 
 def test_score_tells_better_from_worse():
@@ -80,43 +276,17 @@ def test_score_tells_better_from_worse():
         return pd.DataFrame({"low": mid - .01, "mid": mid, "high": mid + .01})
     try:
         ai._predict = oracle
-        good = score.compare(None, series, "3h", 16)
+        good = score.compare(None, series, "3h", 16, 1.5)
         ai._predict = lambda *args: oracle(*args, off=5)
-        bad = score.compare(None, series, "3h", 16)
+        bad = score.compare(None, series, "3h", 16, 1.5)
     finally:
         ai._predict = real
     assert good["result"] == "better" and good["ai"] == 0 and good["ai_in"] == 1
     assert bad["result"] == "worse" and bad["ai_in"] == 0
+    assert good["alarm"] == 0 and good["found"] == 1 and bad["alarm"] == 1 and "found" not in bad
 
 
-def test_odd_answer_from_satnogs_is_a_clear_message():
-    class Page:
-        status_code, ok = 200, True
-        def json(self):
-            raise ValueError
-    real, data.requests.get = data.requests.get, lambda *args, **kwargs: Page()
-    try:
-        real_get("https://db.satnogs.org/api/telemetry/", token=True)
-        assert False, "should have raised"
-    except data.DataError as e:
-        assert "does not understand" in str(e)
-    finally:
-        data.requests.get = real
-
-
-def test_failed_forecast_uses_the_simple_average():
-    class Broken:
-        def predict_df(self, *args, **kwargs):
-            raise ValueError("test")
-    ai._pipe = Broken()
-    ai.forecast.cache_clear()
-    try:
-        f = ai.forecast("quetzal1", "battery_voltage", "2020-09-10T12:00", "3h", 48, 0)
-    finally:
-        ai._pipe = None
-        ai.forecast.cache_clear()
-    assert f["by"] == "Simple average, not AI" and "ValueError" in f["why"] and len(f["ahead"]) == 16
-
+# ---------- the detective ----------
 
 def test_numbers_the_checks_did_not_produce_are_caught():
     known = "Battery voltage was 3.77 V, 141 hours"
@@ -124,37 +294,97 @@ def test_numbers_the_checks_did_not_produce_are_caught():
     assert ai.unsupported_numbers({"cause": "Drain", "next": "Check the 9.9 A fuse"}, known) == ["9.9"]
 
 
-def run_detective(replies):
+def test_silence_is_judged_by_the_satellites_own_habit():
+    def finding(index):
+        case = ai.Case.__new__(ai.Case)
+        case.df, case.start, case.end = pd.DataFrame({"x": 1.0}, index=index), index[-1] - pd.Timedelta(hours=1), index[-1]
+        return case.silence()
+    end = pd.Timestamp("2026-01-01")
+    every_two_days = pd.DatetimeIndex(sorted(t + pd.Timedelta(minutes=m) for t in pd.date_range(end=end, periods=30, freq="48h") for m in range(9)))
+    steady = pd.date_range(end=end - pd.Timedelta(hours=60), periods=800, freq="1h").append(pd.date_range(end=end, periods=5, freq="1h"))
+    assert "unusually long" not in finding(every_two_days)
+    assert "unusually long" in finding(steady)
+    assert "too little history" in finding(steady[-30:])
+
+
+def test_rules_explain_the_june_2020_drop():
+    build.CONFIG = {**build.CONFIG, "satellites": [{"id": "quetzal1", "name": "Q", "step": "3h", "moments": [{"at": "2020-06-08T12:00", "label": "June"}]}]}
+    with world({}):
+        quiet(build.main)
+        case = page("quetzal1")["moments"][0]["forecasts"]["state_charge"]["case"]
+    assert "charging back up" in case["verdict"]["cause"], case["verdict"]
+
+
+def detective(replies):
+    """Runs the October 2020 case with these replies instead of a language model."""
     f = ai.forecast("quetzal1", "battery_voltage", "2020-10-27T12:00", "3h", 48, 0)
     series, first = data.table("quetzal1")["battery_voltage"].dropna(), f["check"].index[0]
     usual = ai.grid(series, "3h", first - pd.Timedelta(days=21), first).iloc[:-1]
     _, event = ai.surprises(ai.grid(series, "3h", first, "2020-10-27T12:00"), f["check"], usual, 2.5)
-    queue, ai.LLM_KEY, real = iter(replies), "test", ai.ask
-    ai.ask = lambda messages: next(queue)
+    sent, queue, keep = [], iter(replies), ai.requests.post
+    def post(url, timeout, headers, json):
+        sent.append(json)
+        r = next(queue)
+        return r if isinstance(r, Reply) else Reply(200, {"choices": [{"message": {"content": r}}], "usage": {"total_tokens": 100}})
+    ai.LLM_KEY, ai.requests.post = "test", post
     try:
-        return list(ai.investigate("quetzal1", "battery_voltage", event, "3h"))
+        return list(ai.investigate("quetzal1", "battery_voltage", event, "3h")), sent
     finally:
-        ai.LLM_KEY, ai.ask = None, real
+        ai.LLM_KEY, ai.requests.post = None, keep
+
+
+CHECKS = ['{"why": "Voltage fell by 77.7 V", "check": "bad_reading"}', '<think>hm</think>{"why": "Was it heard?", "check": "silence"}', '{"check": "scan"}']
+DONE = '{"cause": "Drain in silence", "explanation": "%s", "confidence": "high", "evidence": [2], "next": "Heater"}'
 
 
 def test_detective_loop():
-    checks = ['{"why": "Voltage fell by 77.7 V", "check": "bad_reading"}', '<think>hm</think>{"why": "Was it heard?", "check": "silence"}', '{"check": "scan"}']
-    done = '{"cause": "Drain in silence", "explanation": "%s", "confidence": "high", "evidence": [2], "next": "Heater"}'
-    steps = run_detective(checks + [done % "It fell by 55.5 V.", done % "Heard again after 141 hours."])
-    assert steps[-1]["ai"] and "141" in steps[-1]["explanation"]
+    steps, sent = detective(CHECKS + [DONE % "It fell by 55.5 V.", DONE % "Heard again after 141 hours."])
+    assert steps[-1]["ai"] and "141" in steps[-1]["explanation"] and steps[-1]["tokens"] == 500
     assert steps[1]["why"] == "" and steps[2]["why"] == "Was it heard?"
+    assert sent[0]["reasoning_effort"] == "low" and sent[0]["max_tokens"] >= 4000
 
 
-def test_detective_falls_back_to_rules():
-    def no_credit():
-        raise RuntimeError("the free credit has run out")
-        yield
-    steps = run_detective(no_credit())
-    assert not steps[-1]["ai"] and any("free credit" in s.get("text", "") for s in steps)
+def test_detective_works_with_a_model_that_has_no_effort_setting():
+    steps, sent = detective([r for c in CHECKS + [DONE % "Heard again after 141 hours."] for r in (Reply(400), c)])
+    assert steps[-1]["ai"] and "reasoning_effort" not in sent[-1]
+
+
+def test_detective_gives_up_and_uses_the_rules():
+    steps, sent = detective(["", "no json"] * 50)
+    assert not steps[-1]["ai"] and len(sent) == ai.MAX_MISTAKES, "must not keep spending credit"
+    steps, sent = detective([Reply(402)])
+    assert not steps[-1]["ai"] and any("free credit" in s.get("text", "") for s in steps) and len(sent) == 1
+    keep, ai.CASE_SECONDS = ai.CASE_SECONDS, -1
+    try:
+        steps, sent = detective(CHECKS)
+    finally:
+        ai.CASE_SECONDS = keep
+    assert not steps[-1]["ai"] and any("too long" in s.get("text", "") for s in steps) and not sent
+
+
+# ---------- phone messages ----------
+
+def test_message_never_shows_the_token():
+    TMP.mkdir(exist_ok=True)
+    (TMP / "new.json").write_text(json.dumps([{"sat": "One", "signal": "Batt volt", "unit": "", "actual": 6.5, "expected": 8, "cause": "Drain", "confidence": "low"}]))
+    def fail(request, timeout):
+        assert "bot123:abc" in request.full_url and json.loads(request.data)["chat_id"] == "7"
+        raise OSError(request.full_url)
+    keep, notify.urllib.request.urlopen = notify.urllib.request.urlopen, fail
+    os.environ.update(TELEGRAM_TOKEN="123:abc", TELEGRAM_CHAT="7")
+    try:
+        notify.main(TMP / "new.json")
+        assert False, "should have stopped"
+    except SystemExit as e:
+        assert "123:abc" not in str(e) and "OSError" in str(e)
+    finally:
+        notify.urllib.request.urlopen = keep
+        del os.environ["TELEGRAM_TOKEN"], os.environ["TELEGRAM_CHAT"]
 
 
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_"):
             test()
-            print("ok ", name)
+            print("ok ", name[5:].replace("_", " "))
+    shutil.rmtree(TMP, ignore_errors=True)

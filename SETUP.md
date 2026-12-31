@@ -36,7 +36,7 @@ Done when the detective panel ends with "Investigated by DeepSeek..." instead of
 
 1. Create a free account at https://db.satnogs.org. Your key is under your avatar, Settings / API Key.
 2. Add it as a second repository secret named `SATNOGS_TOKEN`.
-3. Open Actions, "Find satellites to watch", Run workflow. When it finishes, open the run: a table lists satellites that are heard often.
+3. Open Actions, "Find satellites to watch", Run workflow. SatNOGS allows 6 requests a minute, so it takes up to an hour. When it finishes, open the run: a table lists the satellites that are heard on the most days, and lines you can copy.
 4. Pick three. Edit `watchlist.json` on GitHub (pencil icon) and add them inside `"satellites": [ ... ]`, after the Quetzal-1 entry:
 
 ```json
@@ -44,7 +44,9 @@ Done when the detective panel ends with "Investigated by DeepSeek..." instead of
 { "id": "NORAD-ID", "name": "Satellite name" }
 ```
 
-5. Commit. The site rebuilds by itself, then every 3 hours.
+5. Commit. The site rebuilds by itself, then about every 3 hours (GitHub decides the exact times, and sometimes skips one).
+
+The charts start with a few days of readings and grow backwards with every update. The first forecasts appear at the first or second update.
 
 ### Judge a case
 The "How good is it?" page lists every past case with its id. To say whether the detective was right, edit `data/marks.json` on GitHub:
@@ -83,6 +85,7 @@ Files in the project do not update themselves. After a milestone, replace the on
 | 404 at your link | Settings, Pages, Source must be "GitHub Actions". Then run the workflow again. |
 | A red cross in Actions | Open the run, copy the last 30 lines of the failed step, and paste them into your Claude project. |
 | "SatNOGS refused the key" | Create the `SATNOGS_TOKEN` secret again, without spaces. |
-| "SatNOGS is limiting downloads" | Wait, or replace that satellite. |
+| "SatNOGS is limiting downloads" | Nothing. The next update continues where this one stopped. |
+| "watchlist.json has a typo" in a failed run | Fix the line it names. The old site stays online until then. |
 | "the free credit has run out" | The detective uses fixed rules until next month. |
 | The page stopped updating | GitHub pauses schedules after 60 days without activity in the repository. Open Actions and press Enable workflow. |
