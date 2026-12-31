@@ -1,6 +1,7 @@
 {
  "quetzal1|battery_voltage|2020-10-26T06:00:00": {
   "ai": false,
+  "rules": 2,
   "by": "Fixed rules, not AI",
   "verdict": {
    "type": "verdict",
@@ -8,6 +9,7 @@
    "explanation": "The first readings after a long silence are already low, so the drain happened while nobody could hear it. The data cannot show what caused it.",
    "confidence": "medium",
    "ai": false,
+   "tokens": 0,
    "evidence": [
     1,
     2,
@@ -20,26 +22,33 @@
     "type": "step",
     "n": 1,
     "title": "Is it a bad reading?",
-    "finding": "176 separate readings in the event, with 29 different values. Several readings agree and vary naturally, so this does not look like one bad packet. Battery sensor error codes in 36% of packets, against 16% before (already removed from the readings).",
+    "finding": "291 separate readings in the event, with 36 different values. Several readings agree and vary naturally, so this does not look like one bad packet. Battery sensor error codes in 37% of packets, against 16% before (already removed from the readings).",
     "why": ""
    },
    {
     "type": "step",
     "n": 2,
     "title": "Was the satellite silent beforehand?",
-    "finding": "Longest silence in the ten days up to and during the event: 141 hours, ending 26 Oct 07:49 UTC. 99% of gaps are shorter than 1.55 hours. That is unusually long: the satellite was not heard at all, so whatever happened may have started then.",
+    "finding": "Longest silence in the ten days up to and during the event: 141 hours, ending 26 Oct 07:49 UTC. Before that, a silence of 7.32 hours or more came about once a week. That is unusually long: the satellite was not heard at all, so whatever happened may have started then.",
     "why": ""
    },
    {
     "type": "step",
     "n": 3,
     "title": "What else changed?",
-    "finding": "Changed most, measured against each signal's usual spread: Battery charge down 18.8x, Solar panel current up 5.98x, Spin, Z axis up 2.67x, Battery current (+ charging) up 2.44x, Battery health down 1.78x. Stayed normal: Attitude board temperature, Battery temperature, Total power use, Spin, Y axis, Spin, X axis, Heater current, Radio current, Camera current.",
+    "finding": "Changed most, measured against each signal's usual spread: Heater current up 19.8x, Battery charge down 16x, Total power use up 9.62x, Solar panel current up 5.78x, Spin, Z axis up 2.67x, Battery current (+ charging) up 1.97x, Attitude board temperature down 1.8x, Battery health down 1.78x. Stayed normal: Spin, Y axis, Spin, X axis, Radio current, Camera current.",
     "why": ""
    },
    {
     "type": "step",
     "n": 4,
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 20 Oct 09:00 and 27 Oct 12:00 UTC. The highest level was 4 of 9, on 21 Oct 06:00 UTC, and a storm starts at 5.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 5,
     "title": "Has this happened before?",
     "finding": "Never before: Battery voltage had not reached 3.77 in 2217 earlier hours of data.",
     "why": ""
@@ -51,6 +60,7 @@
  },
  "quetzal1|state_charge|2020-10-26T06:00:00": {
   "ai": false,
+  "rules": 2,
   "by": "Fixed rules, not AI",
   "verdict": {
    "type": "verdict",
@@ -58,6 +68,7 @@
    "explanation": "The first readings after a long silence are already low, so the drain happened while nobody could hear it. The data cannot show what caused it.",
    "confidence": "medium",
    "ai": false,
+   "tokens": 0,
    "evidence": [
     1,
     2,
@@ -70,26 +81,33 @@
     "type": "step",
     "n": 1,
     "title": "Is it a bad reading?",
-    "finding": "260 separate readings in the event, with 40 different values. Several readings agree and vary naturally, so this does not look like one bad packet. Battery sensor error codes in 33% of packets, against 16% before (already removed from the readings).",
+    "finding": "309 separate readings in the event, with 45 different values. Several readings agree and vary naturally, so this does not look like one bad packet. Battery sensor error codes in 35% of packets, against 16% before (already removed from the readings).",
     "why": ""
    },
    {
     "type": "step",
     "n": 2,
     "title": "Was the satellite silent beforehand?",
-    "finding": "Longest silence in the ten days up to and during the event: 141 hours, ending 26 Oct 07:49 UTC. 99% of gaps are shorter than 1.55 hours. That is unusually long: the satellite was not heard at all, so whatever happened may have started then.",
+    "finding": "Longest silence in the ten days up to and during the event: 141 hours, ending 26 Oct 07:49 UTC. Before that, a silence of 7.32 hours or more came about once a week. That is unusually long: the satellite was not heard at all, so whatever happened may have started then.",
     "why": ""
    },
    {
     "type": "step",
     "n": 3,
     "title": "What else changed?",
-    "finding": "Changed most, measured against each signal's usual spread: Heater current up 19.8x, Total power use up 9.91x, Solar panel current up 6.27x, Battery voltage down 6.07x, Spin, Z axis up 2.67x, Battery current (+ charging) up 2.44x, Attitude board temperature down 2.02x, Battery health down 1.78x. Stayed normal: Spin, Y axis, Spin, X axis, Radio current, Camera current.",
+    "finding": "Changed most, measured against each signal's usual spread: Heater current up 19.8x, Total power use up 9.91x, Battery voltage down 6.07x, Solar panel current up 5.97x, Battery current (+ charging) up 2.62x, Spin, Z axis up 2.5x, Attitude board temperature down 2.02x, Battery health down 1.78x. Stayed normal: Spin, Y axis, Spin, X axis, Radio current, Camera current.",
     "why": ""
    },
    {
     "type": "step",
     "n": 4,
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 20 Oct 09:00 and 27 Oct 15:00 UTC. The highest level was 4 of 9, on 21 Oct 06:00 UTC, and a storm starts at 5.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 5,
     "title": "Has this happened before?",
     "finding": "Seen before: it reached this level in 5 of 2217 earlier hours, on 3 different days, last on 21 Jun 2020.",
     "why": ""
@@ -101,6 +119,7 @@
  },
  "quetzal1|battery_voltage|2020-06-07T12:00:00": {
   "ai": false,
+  "rules": 2,
   "by": "Fixed rules, not AI",
   "verdict": {
    "type": "verdict",
@@ -141,6 +160,13 @@
    {
     "type": "step",
     "n": 4,
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 06 Jun 12:00 and 08 Jun 06:00 UTC. The highest level was 4 of 9, on 07 Jun 18:00 UTC, and a storm starts at 5.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 5,
     "title": "Has this happened before?",
     "finding": "Seen before: it reached this level in 1 of 251 earlier hours, on 1 different days, last on 12 May 2020.",
     "why": ""
@@ -152,6 +178,7 @@
  },
  "quetzal1|state_charge|2020-06-07T12:00:00": {
   "ai": false,
+  "rules": 2,
   "by": "Fixed rules, not AI",
   "verdict": {
    "type": "verdict",
@@ -192,6 +219,13 @@
    {
     "type": "step",
     "n": 4,
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 06 Jun 12:00 and 08 Jun 00:00 UTC. The highest level was 4 of 9, on 07 Jun 18:00 UTC, and a storm starts at 5.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 5,
     "title": "Has this happened before?",
     "finding": "Seen before: it reached this level in 1 of 251 earlier hours, on 1 different days, last on 28 Apr 2020.",
     "why": ""
@@ -203,6 +237,7 @@
  },
  "quetzal1|average_current|2020-06-07T12:00:00": {
   "ai": false,
+  "rules": 2,
   "by": "Fixed rules, not AI",
   "verdict": {
    "type": "verdict",
@@ -243,6 +278,13 @@
    {
     "type": "step",
     "n": 4,
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 06 Jun 12:00 and 08 Jun 00:00 UTC. The highest level was 4 of 9, on 07 Jun 18:00 UTC, and a storm starts at 5.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 5,
     "title": "Has this happened before?",
     "finding": "Never before: Battery current (+ charging) had not reached 596 in 251 earlier hours of data.",
     "why": ""
@@ -254,6 +296,7 @@
  },
  "quetzal1|EPS_temperature|2020-07-13T18:00:00": {
   "ai": false,
+  "rules": 2,
   "by": "Fixed rules, not AI",
   "verdict": {
    "type": "verdict",
@@ -294,6 +337,13 @@
    {
     "type": "step",
     "n": 4,
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 12 Jul 18:00 and 14 Jul 15:00 UTC. The highest level was 4 of 9, on 14 Jul 00:00 UTC, and a storm starts at 5.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 5,
     "title": "Has this happened before?",
     "finding": "Seen before: it reached this level in 21 of 925 earlier hours, on 4 different days, last on 19 May 2020.",
     "why": ""
@@ -305,6 +355,7 @@
  },
  "quetzal1|average_current|2020-10-26T06:00:00": {
   "ai": false,
+  "rules": 2,
   "by": "Fixed rules, not AI",
   "verdict": {
    "type": "verdict",
@@ -345,6 +396,13 @@
    {
     "type": "step",
     "n": 4,
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 20 Oct 09:00 and 26 Oct 21:00 UTC. The highest level was 4 of 9, on 21 Oct 06:00 UTC, and a storm starts at 5.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 5,
     "title": "Has this happened before?",
     "finding": "Seen before: it reached this level in 12 of 2217 earlier hours, on 6 different days, last on 13 Aug 2020.",
     "why": ""
@@ -356,6 +414,7 @@
  },
  "quetzal1|CH1_current|2020-10-26T06:00:00": {
   "ai": false,
+  "rules": 2,
   "by": "Fixed rules, not AI",
   "verdict": {
    "type": "verdict",
@@ -396,6 +455,13 @@
    {
     "type": "step",
     "n": 4,
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 20 Oct 09:00 and 26 Oct 21:00 UTC. The highest level was 4 of 9, on 21 Oct 06:00 UTC, and a storm starts at 5.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 5,
     "title": "Has this happened before?",
     "finding": "Never before: Solar panel current had not reached 751 in 2460 earlier hours of data.",
     "why": ""
@@ -404,5 +470,123 @@
   "note": "",
   "actual": 750.9,
   "expected": 337.2
+ },
+ "60237|psu_bat_volt|2026-12-30T18:00:00": {
+  "ai": false,
+  "rules": 2,
+  "by": "Fixed rules, not AI",
+  "verdict": {
+   "type": "verdict",
+   "cause": "Unknown",
+   "explanation": "None of the built-in rules fits this pattern.",
+   "confidence": "low",
+   "ai": false,
+   "tokens": 0,
+   "evidence": [
+    1,
+    2,
+    3
+   ],
+   "next": ""
+  },
+  "steps": [
+   {
+    "type": "step",
+    "n": 1,
+    "title": "Is it a bad reading?",
+    "finding": "31 separate readings in the event, with 20 different values. Several readings agree and vary naturally, so this does not look like one bad packet.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 2,
+    "title": "Was the satellite silent beforehand?",
+    "finding": "Longest silence in the ten days up to and during the event: 7.21 hours, ending 28 Dec 11:35 UTC. There is too little history to say whether that is unusual.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 3,
+    "title": "What else changed?",
+    "finding": "Changed most, measured against each signal's usual spread: Psu channel 2 status up 20x, Psu channel 3 status up 20x, Psu channel 4 status up 20x, Psu out sys ch amp2 up 19.4x, Psu out sys ch amp3 up 19.2x, Psu bat amp discharge up 18.3x, Psu out sys ch amp4 up 16.4x, Psu out sys ch amp6 up 15.1x. Stayed normal: Psu out sys ch amp5, Vhf actual rssi, Psu bat temp kelvin, Psu system temp kelvin, Vhf digipeater forwarded message count, Vhf value of rssi when carrier detected, Psu pv in volt1, Uhf radio mcu act temperature.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 4,
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 29 Dec 18:00 and 31 Dec 15:00 UTC. The highest level was 4 of 9, on 29 Dec 21:00 UTC, and a storm starts at 5.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 5,
+    "title": "Has this happened before?",
+    "finding": "Never before: Psu bat volt had not reached 16444 in 45 earlier hours of data.",
+    "why": ""
+   }
+  ],
+  "note": "",
+  "actual": 16440.0,
+  "expected": 16720.0
+ },
+ "60237|psu_bat_amp_charge|2026-12-31T00:00:00": {
+  "ai": false,
+  "rules": 2,
+  "by": "Fixed rules, not AI",
+  "verdict": {
+   "type": "verdict",
+   "cause": "Unknown",
+   "explanation": "None of the built-in rules fits this pattern.",
+   "confidence": "low",
+   "ai": false,
+   "tokens": 0,
+   "evidence": [
+    1,
+    2,
+    3
+   ],
+   "next": ""
+  },
+  "steps": [
+   {
+    "type": "step",
+    "n": 1,
+    "title": "Is it a bad reading?",
+    "finding": "41 separate readings in the event, with 28 different values. Several readings agree and vary naturally, so this does not look like one bad packet.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 2,
+    "title": "Was the satellite silent beforehand?",
+    "finding": "Longest silence in the ten days up to and during the event: 7.21 hours, ending 28 Dec 11:35 UTC. There is too little history to say whether that is unusual.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 3,
+    "title": "What else changed?",
+    "finding": "Changed most, measured against each signal's usual spread: Psu channel 2 status up 20x, Psu channel 3 status up 20x, Psu channel 4 status up 20x, Psu out sys ch amp3 up 18.7x, Psu out sys ch amp4 up 15.5x, Psu out sys ch amp2 up 11.3x, Psu pv in power2 up 10.1x, Psu pv in amp2 up 10.1x. Stayed normal: Psu out sys ch amp5, Psu bat temp kelvin, Vhf value of rssi when carrier detected, Vhf digipeater forwarded message count, Uhf rx data packets, Uhf rf chip act temperature, Uhf rf power amplifier act temperature, Uhf radio mcu act temperature.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 4,
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 30 Dec 00:00 and 31 Dec 18:00 UTC. The highest level was 4 of 9, on 30 Dec 00:00 UTC, and a storm starts at 5.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 5,
+    "title": "Has this happened before?",
+    "finding": "Never before: Psu bat amp charge had not reached 1118 in 46 earlier hours of data.",
+    "why": ""
+   }
+  ],
+  "note": "",
+  "actual": 1118.0,
+  "expected": 10.03
  }
 }
