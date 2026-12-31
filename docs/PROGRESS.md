@@ -2,7 +2,7 @@
 
 **Now:** Milestone 1 is online at https://ruban-2803.github.io/satellite-detective/. Left to see: the link on a real phone.
 
-**Waiting for Ruban:** the `GROQ_API_KEY` secret (Milestone 2), marks for past cases (Milestone 4), and the two Telegram secrets (Milestone 5, optional).
+**Waiting for Ruban:** marks for past cases (Milestone 4), and the two Telegram secrets (Milestone 5, optional).
 
 ## Tested on the real link
 - The GitHub build and publishing, with the real Chronos-3 model: all 24 Quetzal-1 forecasts came from it
@@ -20,6 +20,8 @@
 ## Live satellites on the real link
 - SNUGLITE, UWE-4 and GRBBeta downloaded with the real key in 12.5 minutes, together with the build. UWE-4 got AI forecasts for all 6 signals at once. The other two had about 4 days of packets and need more
 - Units and conversions come from the SatNOGS decoders and dashboards. GRBBeta sends coded values: battery volts times 2048, and temperatures in kelvin times 128. The conversion of its solar inputs is our own: volts times amps then matches the reported power
+- First live events, on GRBBeta: from 30 December the battery drain rose from about 85 to 500 mA, and the voltage fell to 8.03 V where 8.15 V was expected. Three power outputs were switched on at the same time. No solar storm, the highest level was 4
+- Solar storm level, forecast and chart, in a browser at 390 px, light and dark
 - Not done yet: comparing single values with dashboard.satnogs.org
 
 ## Tested with real packets of live satellites, on a computer

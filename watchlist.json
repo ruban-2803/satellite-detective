@@ -1,19 +1,6 @@
 {
   "satellites": [
     {
-      "id": "quetzal1",
-      "name": "Quetzal-1 (recorded 2020)",
-      "step": "3h",
-      "moments": [
-        {"at": "2020-06-08T12:00", "label": "Battery suddenly low"},
-        {"at": "2020-07-14T12:00", "label": "Battery sensors drop out"},
-        {"at": "2020-09-10T12:00", "label": "Ordinary day"},
-        {"at": "2020-10-27T12:00", "label": "Battery drain after a long silence"},
-        {"at": "2020-11-21T20:00", "label": "Last day heard"}
-      ],
-      "open_at": "2020-10-27T12:00"
-    },
-    {
       "id": "43784",
       "name": "SNUGLITE",
       "forecast": ["battery_voltage", "battery_current", "solar_cell_input_current_x", "solar_cell_input_current_y", "temperature_eps_module_1", "temperature_obc_1"]
@@ -28,6 +15,19 @@
       "id": "60237",
       "name": "GRBBeta",
       "forecast": ["psu_bat_volt", "psu_bat_amp_charge", "psu_bat_amp_discharge", "psu_pv_in_power2", "psu_bat_temp_kelvin", "psu_system_temp_kelvin"]
+    },
+    {
+      "id": "quetzal1",
+      "name": "Quetzal-1 (recorded 2020)",
+      "step": "3h",
+      "moments": [
+        {"at": "2020-06-08T12:00", "label": "Battery suddenly low"},
+        {"at": "2020-07-14T12:00", "label": "Battery sensors drop out"},
+        {"at": "2020-09-10T12:00", "label": "Ordinary day"},
+        {"at": "2020-10-27T12:00", "label": "Battery drain after a long silence"},
+        {"at": "2020-11-21T20:00", "label": "Last day heard"}
+      ],
+      "open_at": "2020-10-27T12:00"
     }
   ],
   "history_days": 90,
