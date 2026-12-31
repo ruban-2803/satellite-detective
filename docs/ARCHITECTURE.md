@@ -69,6 +69,7 @@ NOAA's Kp index says every 3 hours how disturbed Earth's magnetic field is, from
 | `history_days` | Days shown for live satellites |
 | `horizon_hours` | How far ahead to forecast |
 | `forecast_signals` | How many signals to forecast when `forecast` is left out |
+| `days_before_events` | Live satellites need this many days of history before odd readings count as an event. 30 if left out |
 | `max_ai_cases_per_run` | Protects the free AI credit |
 
 ## Adding a check for the detective

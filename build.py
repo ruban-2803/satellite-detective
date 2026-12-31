@@ -14,7 +14,7 @@ CASES = KEPT if os.getenv("GITHUB_ACTIONS") else data.CACHE / "cases.json"  # a 
 NEW = data.CACHE / "new_cases.json"  # read by notify.py
 MARKED = ROOT / "data" / "marks.json"
 MARKS = ("right", "wrong", "unclear", "false alarm")
-CONFIG = {"history_days": 90, "horizon_hours": 48, "sensitivity": 1.5, "forecast_signals": 6, "max_ai_cases_per_run": 3} | data.read_json("watchlist.json")
+CONFIG = {"history_days": 90, "horizon_hours": 48, "sensitivity": 1.5, "forecast_signals": 6, "max_ai_cases_per_run": 3, "days_before_events": 30} | data.read_json("watchlist.json")
 SATNOGS_PAGES, SATNOGS_MINUTES = 80, 16  # the most to ask from SatNOGS in one run, shared by all live satellites
 
 
@@ -63,7 +63,8 @@ def solve(sat, channel, event, step, saved, budget):
             key = k
     old = saved.get(key)
     want_ai = bool(ai.LLM_KEY) and budget["left"] > 0
-    if old and (old["ai"] or not want_ai and old.get("rules") == ai.RULES):
+    # Look again when the checks have improved since, but never replace an AI verdict by fixed rules only because the AI is not available now.
+    if old and (old["ai"] and not want_ai or old.get("rules") == ai.RULES and (old["ai"] or not want_ai)):
         return old
     if want_ai:
         budget["left"] -= 1
@@ -129,6 +130,9 @@ def build_satellite(entry, saved, budget, pages):
     ahead = max(4, round(horizon / hours))
     grid = pd.date_range(df.index[0].floor(step), df.index[-1].floor(step) + ahead * pd.Timedelta(hours=hours), freq=step)
     index = {t: i for i, t in enumerate(grid)}
+    # A short history misses what is normal, such as equipment that is only switched on every few weeks.
+    days = (df.index[-1] - df.index[0]).days
+    young = live and days < CONFIG["days_before_events"]
 
     moments = []
     for m in entry.get("moments") or [{"at": df.index[-1].isoformat(), "label": "Latest"}]:
@@ -145,6 +149,7 @@ def build_satellite(entry, saved, budget, pages):
             actual = ai.grid(series, step, first, when)
             usual = ai.grid(series, step, first - pd.Timedelta(days=21), first).iloc[:-1]
             odd, event = ai.surprises(actual, f["check"], usual if usual.notna().sum() > 5 else series, sens * (1 if f["by"] != ai.SIMPLE else ai.SIMPLE_FACTOR))
+            event = None if young else event
             band = pd.concat([f["check"], f["ahead"]])
             band = band[band.index.isin(index)]
             forecasts[channel] = {
@@ -161,7 +166,7 @@ def build_satellite(entry, saved, budget, pages):
     opened = [i for i, m in enumerate(entry.get("moments") or []) if m["at"] == entry.get("open_at")]
     daily = df.index.to_series().resample("1D").count()
     return {
-        "id": sat, "name": entry["name"], "live": live, "note": note, "packets": len(df),
+        "id": sat, "name": entry["name"], "live": live, "note": note, "young": {"days": days, "need": CONFIG["days_before_events"]} if young else None, "packets": len(df),
         "first": int(df.index[0].timestamp()), "last": int(df.index[-1].timestamp()),
         "step": hours * 3600, "start": int(grid[0].timestamp()), "count": len(grid),
         "first_day": int(daily.index[0].timestamp()), "daily": [int(v) for v in daily],

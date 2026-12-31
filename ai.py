@@ -22,7 +22,7 @@ SIMPLE_FACTOR = 2  # the simple average misses by more, so it needs a bigger sur
 MAX_CHECKS = 7
 MAX_MISTAKES = 5  # invalid replies before giving up
 CASE_SECONDS = 300  # a slow model must not hold up the website
-RULES = 2  # raise this when the checks or fixed rules change, so saved cases without AI are looked at again
+RULES = 3  # raise this when the checks or fixed rules change, so saved cases are looked at again
 HOURS = {"1h": 1, "3h": 3, "6h": 6, "1D": 24}
 _lock = threading.Lock()
 _pipe, _pipe_error = None, ""
@@ -168,6 +168,9 @@ class Case:
                 f"against {num(n.median())} {unit} in the two weeks before (usual range {num(n.quantile(.05))} to {num(n.quantile(.95))}).")
         if min((n > 0).mean(), (d > 0).mean()) < .9 and self.info[key]["role"] in ("heater", "load", "radio", "solar"):
             text += f" It was on in {(d > 0).mean():.0%} of readings, against {(n > 0).mean():.0%} before."
+        if len(d) >= 8:  # the direction tells a battery that is filling up from one that is draining
+            part = len(d) // 4
+            text += f" In the first quarter of the event it was typically {num(d.iloc[:part].median())} {unit}, and in the last quarter {num(d.iloc[-part:].median())} {unit}."
         return re.sub(r" +([ .,)])", r"\1", text)
 
     def bad_reading(self, _=None):
@@ -181,7 +184,8 @@ class Case:
             text += " Several readings agree and vary naturally, so this does not look like one bad packet."
         for key, s in self.info.items():
             if s["role"] == "sensor_error":
-                text += f" Battery sensor error codes in {self.during[key].mean():.0%} of packets, against {self.normal[key].mean():.0%} before (already removed from the readings)."
+                text += (f" In {self.during[key].mean():.0%} of packets the battery sensor sent an error code instead of a reading, against {self.normal[key].mean():.0%} before. "
+                         "Those packets are left out, so the readings counted here were sent without an error.")
         return text
 
     def longest_silence(self):
@@ -351,7 +355,9 @@ def investigate(sat, channel, event, step):
         listing = "\n".join(f"- {k}: {s['label']} {s['unit']}" for k, s in list(case.info.items())[:60])
         messages = [{"role": "system", "content":
             "You are a satellite engineer finding out why a reading was odd. Work in a loop: pick ONE check, read its result, then pick the next. "
-            "Choose checks that separate the possible causes, and try to prove your leading idea wrong before concluding.\n"
+            "Choose checks that separate the possible causes, and try to prove your leading idea wrong before concluding. "
+            "A faulty sensor spoils only its own readings. When signals that are measured separately change together in a way that fits, the change is real. "
+            "Say high confidence only if no result speaks against your cause.\n"
             "Checks:\n" + "\n".join(f"- {k}: {v[1]}" for k, v in CHECKS.items()) +
             '\nReply with one JSON object only. To run a check: {"why": "one short sentence", "check": "compare", "signal": "signal_key"}. '
             'To finish: {"cause": "under 10 words", "explanation": "2 or 3 plain sentences", "confidence": "low|medium|high", "evidence": [step numbers], "next": "what a person should look at next"}.\n'

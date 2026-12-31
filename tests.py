@@ -216,7 +216,7 @@ def test_packets_are_decoded_once_and_old_ones_deleted():
 
 def test_live_satellites_build_and_problems_stay_small():
     with world({"1": packets(100), "2": packets(6), "3": packets(100, days=1)}) as (server, clock):
-        build.CONFIG = {**build.CONFIG, "satellites": [{"id": 1, "name": "One"}, {"id": "2"}, {"id": "3", "name": "New"}, {"id": 99, "name": "Unknown"},
+        build.CONFIG = {**build.CONFIG, "days_before_events": 0, "satellites": [{"id": 1, "name": "One"}, {"id": "2"}, {"id": "3", "name": "New"}, {"id": 99, "name": "Unknown"},
                                                        {"id": "NORAD-ID", "name": "Example"}, {"name": "No id"}, {"id": 1, "name": "Twice"}, {"id": 4, "step": "2h"}, "text"]}
         (_, log) = quiet(build.main)
         index = json.loads((build.SITE / "data" / "index.json").read_text())
@@ -242,6 +242,33 @@ def test_live_satellites_build_and_problems_stay_small():
         assert "Could not reach" in page(1)["note"] and page(1)["packets"] == saved
         index = json.loads((build.SITE / "data" / "index.json").read_text())
         assert "could not be updated" in index["storm_note"] and index["storm"]["now"] == 2, "saved storm levels must stay usable"
+
+
+def test_no_events_from_a_short_history():
+    with world({"1": packets(100)}) as (server, clock):
+        build.CONFIG = {**build.CONFIG, "days_before_events": 30, "satellites": [{"id": 1, "name": "One"}]}
+        quiet(build.main)
+        volt = page(1)["moments"][0]["forecasts"]["batt_volt"]
+        assert page(1)["young"]["need"] == 30 and page(1)["young"]["days"] < 30
+        assert len(volt["odd"]) > 3 and volt["event"] is None and volt["case"] is None and json.loads(build.NEW.read_text()) == []
+
+
+def test_when_a_saved_case_is_solved_again():
+    event = {"start": pd.Timestamp("2020-06-07T12:00"), "actual": 1.0, "expected": 2.0}
+    keep, calls = (ai.investigate, ai.LLM_KEY), []
+    def investigate(*args):
+        calls.append(bool(ai.LLM_KEY))
+        yield {"type": "start", "by": "m"}
+        yield {"type": "verdict", "ai": bool(ai.LLM_KEY), "tokens": 1, "cause": "New"}
+    try:
+        ai.investigate = investigate
+        for by_ai, rules, key, left, again in [(True, ai.RULES, "k", 3, False), (True, 1, "k", 3, True), (True, 1, None, 3, False), (True, 1, "k", 0, False),
+                                               (False, ai.RULES, "k", 3, True), (False, ai.RULES, None, 3, False), (False, 1, None, 3, True), (False, ai.RULES, "k", 0, False)]:
+            ai.LLM_KEY, saved = key, {"q|x|2020-06-07T12:00:00": {"ai": by_ai, "rules": rules, "verdict": {"cause": "Old"}}}
+            case, _ = quiet(build.solve, "q", "x", event, "3h", saved, {"left": left})
+            assert (case["verdict"]["cause"] == "New") == again, (by_ai, rules, key, left)
+    finally:
+        ai.investigate, ai.LLM_KEY = keep
 
 
 def test_real_signal_names_get_the_right_role():
@@ -396,6 +423,13 @@ def test_numbers_the_checks_did_not_produce_are_caught():
     known = "Battery voltage was 3.77 V, 141 hours"
     assert ai.unsupported_numbers({"cause": "Drain to 3.77 V", "explanation": "After 141 hours", "next": "Look at CH1_current"}, known) == []
     assert ai.unsupported_numbers({"cause": "Drain", "next": "Check the 9.9 A fuse"}, known) == ["9.9"]
+
+
+def test_checks_tell_filling_up_from_draining():
+    event = {"start": pd.Timestamp("2020-06-07T12:00"), "end": pd.Timestamp("2020-06-08T00:00")}
+    case = ai.Case("quetzal1", "battery_voltage", event, "3h")
+    assert "in the last quarter 4.0" in case.compare("battery_voltage") and "first quarter of the event it was typically 3.8" in case.compare("battery_voltage"), case.compare("battery_voltage")
+    assert "sent without an error" in case.bad_reading()
 
 
 def test_silence_is_judged_by_the_satellites_own_habit():

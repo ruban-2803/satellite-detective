@@ -40,6 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: main   # not the commit that started this run: it may have waited while another run saved new cases
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:

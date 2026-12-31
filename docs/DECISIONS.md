@@ -24,6 +24,7 @@
 | 31 Dec 2026 | Live satellites: SNUGLITE, UWE-4 and GRBBeta | Their packets could be decoded in a test with real ones, and they showed useful signals |
 | 31 Dec 2026 | UWE-4's battery current keeps the role `battery_flow`, and its label says "+ draining" | When it is positive, the charge goes down in the next readings. On Quetzal-1 plus means charging |
 | 31 Dec 2026 | Quetzal-1 is last in `watchlist.json` | The AI solves at most 3 cases per update, in the order of the list. New live events go before cases from 2020 |
+| 31 Dec 2026 | No events for a live satellite before it has 30 days of history | GRBBeta switches equipment on for days at a time. With 12 days of history that raised a false alarm |
 | 31 Dec 2026 | Solar storms instead of weather on Earth | We looked at the packet formats of 13 live satellites and found no weather sensors. Storm levels are free, and storms can disturb satellites |
 | 31 Dec 2026 | Storms are an addition. The forecast of the readings stays | The detective finds odd readings by comparing them with that forecast |
 | 31 Dec 2026 | A storm is never named as the cause by the fixed rules | Storms are common: about a quarter of all 2-day periods have one. The same timing can easily be chance |
