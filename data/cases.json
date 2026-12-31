@@ -118,23 +118,22 @@
   "expected": 100.0
  },
  "quetzal1|battery_voltage|2020-06-07T12:00:00": {
-  "ai": true,
+  "ai": false,
   "rules": 2,
-  "by": "gpt-oss-120b",
+  "by": "Fixed rules, not AI",
   "verdict": {
    "type": "verdict",
-   "cause": "Battery sensor error",
-   "explanation": "The voltage reading was significantly lower than the two‑week baseline and only a rare low‑voltage event had occurred earlier. Sensor error flags rose from 6% to 41% during the event, indicating the sensor was likely malfunctioning rather than a real power drop. No solar storm or loss of contact explains the anomaly.",
-   "confidence": "high",
+   "cause": "Battery ran low and was charging back up",
+   "explanation": "The battery read low while more current than usual flowed into it, so it was being refilled. The readings do not show what drained it.",
+   "confidence": "medium",
+   "ai": false,
+   "tokens": 7815,
    "evidence": [
     1,
     2,
-    3,
     4
    ],
-   "next": "Inspect the battery sensor hardware logs and consider recalibrating or replacing the voltage sensor.",
-   "ai": true,
-   "tokens": 4890
+   "next": ""
   },
   "steps": [
    {
@@ -142,31 +141,38 @@
     "n": 1,
     "title": "Is it a bad reading?",
     "finding": "86 separate readings in the event, with 19 different values. Several readings agree and vary naturally, so this does not look like one bad packet. Battery sensor error codes in 41% of packets, against 6% before (already removed from the readings).",
-    "why": "Check if the battery voltage reading was a sensor glitch or transmission error"
+    "why": "Check if the low voltage is isolated to the battery sensor or a real drop"
    },
    {
     "type": "step",
     "n": 2,
-    "title": "Compare Battery voltage",
-    "finding": "Battery voltage: much lower than usual. Typical value 3.92 V during the event, against 4.25 V in the two weeks before (usual range 4.16 to 4.28).",
-    "why": "Compare battery voltage during the event to its typical range two weeks earlier"
+    "title": "Was the satellite silent beforehand?",
+    "finding": "Longest silence in the ten days up to and during the event: 12 hours, ending 03 Jun 14:25 UTC. Before that, a silence of 12 hours or more came about once a week.",
+    "why": "Determine if a loss of contact preceded the odd voltage readings"
    },
    {
     "type": "step",
     "n": 3,
     "title": "Was there a solar storm?",
     "finding": "No solar storm between 06 Jun 12:00 and 08 Jun 06:00 UTC. The highest level was 4 of 9, on 07 Jun 18:00 UTC, and a storm starts at 5.",
-    "why": "Determine if a solar storm occurred shortly before or during the event and its frequency"
+    "why": "Check for a solar storm that could affect battery performance"
    },
    {
     "type": "step",
     "n": 4,
+    "title": "What else changed?",
+    "finding": "Changed most, measured against each signal's usual spread: Battery charge down 19.9x, Battery current (+ charging) up 2.49x, Spin, Z axis up 1.89x, Solar panel current up 1.76x. Stayed normal: Spin, Y axis, Battery temperature, Total power use, Battery health, Attitude board temperature, Heater current, Radio current, Camera current.",
+    "why": ""
+   },
+   {
+    "type": "step",
+    "n": 5,
     "title": "Has this happened before?",
     "finding": "Seen before: it reached this level in 1 of 251 earlier hours, on 1 different days, last on 12 May 2020.",
-    "why": "Check if battery voltage had reached similarly low levels earlier in the mission"
+    "why": ""
    }
   ],
-  "note": "",
+  "note": "The language model did not reach a valid conclusion. Finishing with fixed rules.",
   "actual": 3.86,
   "expected": 4.261
  },
@@ -176,63 +182,59 @@
   "by": "gpt-oss-120b",
   "verdict": {
    "type": "verdict",
-   "cause": "sensor error",
-   "explanation": "Battery sensor error codes spiked to 43% during the event, while other metrics (solar input, health, power use) remained normal. This points to a faulty charge reading rather than a real depletion. No solar storm or prior low charge supports this.",
+   "cause": "Voltage sensor error",
+   "explanation": "Battery voltage dropped far below its normal range while solar panel current was actually higher than usual, meaning the power system was still receiving ample energy. The simultaneous rise in battery sensor error flags and the abnormal voltage reading point to a faulty voltage measurement rather than a real power loss.",
    "confidence": "high",
    "evidence": [
-    1,
-    2,
-    3,
-    4,
     5,
     6
    ],
-   "next": "Inspect and recalibrate the battery charge sensor hardware and firmware",
+   "next": "Inspect and recalibrate the battery voltage sensor hardware; replace it if the error persists and verify readings on the next orbit pass",
    "ai": true,
-   "tokens": 6429
+   "tokens": 8659
   },
   "steps": [
    {
     "type": "step",
     "n": 1,
-    "title": "Is it a bad reading?",
-    "finding": "62 separate readings in the event, with 11 different values. Several readings agree and vary naturally, so this does not look like one bad packet. Battery sensor error codes in 43% of packets, against 6% before (already removed from the readings).",
-    "why": "Check if the battery charge reading is erroneous"
+    "title": "Compare Battery charge",
+    "finding": "Battery charge: much lower than usual. Typical value 1 % during the event, against 100 % in the two weeks before (usual range 71 to 100).",
+    "why": "Check if the charge drop is unique or repeats"
    },
    {
     "type": "step",
     "n": 2,
-    "title": "Compare Battery charge",
-    "finding": "Battery charge: much lower than usual. Typical value 1 % during the event, against 100 % in the two weeks before (usual range 71 to 100).",
-    "why": "Compare state_charge during the event to its normal range in the two weeks before"
+    "title": "Is it a bad reading?",
+    "finding": "62 separate readings in the event, with 11 different values. Several readings agree and vary naturally, so this does not look like one bad packet. Battery sensor error codes in 43% of packets, against 6% before (already removed from the readings).",
+    "why": "Verify if the low charge reading is due to a sensor or transmission error"
    },
    {
     "type": "step",
     "n": 3,
-    "title": "Compare Solar panel current",
-    "finding": "Solar panel current: somewhat higher than usual. Typical value 608 mA during the event, against 334 mA in the two weeks before (usual range 1.22 to 525). It was on in 81% of readings, against 98% before.",
-    "why": "Compare solar panel current (CH1_current) during the event to its normal range in the two weeks before"
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 06 Jun 12:00 and 08 Jun 00:00 UTC. The highest level was 4 of 9, on 07 Jun 18:00 UTC, and a storm starts at 5.",
+    "why": "Check for a solar storm that could have affected the battery system"
    },
    {
     "type": "step",
     "n": 4,
-    "title": "Compare Battery health",
-    "finding": "Battery health: about normal. Typical value 86 % during the event, against 84 % in the two weeks before (usual range 0 to 85).",
-    "why": "Compare battery_health during the event to its normal range in the two weeks before"
+    "title": "Has this happened before?",
+    "finding": "Seen before: it reached this level in 1 of 251 earlier hours, on 1 different days, last on 28 Apr 2020.",
+    "why": "Determine if the charge ever dropped to ~1 % earlier in the mission"
    },
    {
     "type": "step",
     "n": 5,
-    "title": "Compare Total power use",
-    "finding": "Total power use: about normal. Typical value 145 mA during the event, against 134 mA in the two weeks before (usual range 132 to 372). It was on in 81% of readings, against 98% before.",
-    "why": "Compare total power use (CH2_current) during the event to its normal range in the two weeks before"
+    "title": "Compare Battery voltage",
+    "finding": "Battery voltage: much lower than usual. Typical value 3.87 V during the event, against 4.25 V in the two weeks before (usual range 4.16 to 4.28).",
+    "why": "Compare battery voltage during the low‑charge event to its normal range"
    },
    {
     "type": "step",
     "n": 6,
-    "title": "Was there a solar storm?",
-    "finding": "No solar storm between 06 Jun 12:00 and 08 Jun 00:00 UTC. The highest level was 4 of 9, on 07 Jun 18:00 UTC, and a storm starts at 5.",
-    "why": "Check for a solar storm that could have affected charging efficiency"
+    "title": "Compare Solar panel current",
+    "finding": "Solar panel current: somewhat higher than usual. Typical value 608 mA during the event, against 334 mA in the two weeks before (usual range 1.22 to 525). It was on in 81% of readings, against 98% before.",
+    "why": "Check if solar panel current dropped, indicating generation loss"
    }
   ],
   "note": "",
@@ -245,17 +247,18 @@
   "by": "gpt-oss-120b",
   "verdict": {
    "type": "verdict",
-   "cause": "Battery sensor glitch",
-   "explanation": "The bad_reading check showed many distinct values but a high rate of battery sensor error codes (43% vs 6%). The charging current is unusually high compared to the two‑week baseline, while solar panel current, though elevated, does not fully account for the magnitude of the battery current increase. This points to a sensor or telemetry error rather than a real power surge.",
-   "confidence": "medium",
+   "cause": "sensor glitch",
+   "explanation": "The current reading is far above any historical value and no external factors (solar storm, prior high levels) explain it. Battery sensor error codes spiked during the event, indicating the sensor was malfunctioning. The pattern of many distinct values also points to a faulty measurement rather than a real physical change.",
+   "confidence": "high",
    "evidence": [
     1,
     2,
-    3
+    3,
+    4
    ],
-   "next": "Inspect raw telemetry packets for checksum errors and verify the battery current sensor calibration against a known reference.",
+   "next": "Inspect the battery current sensor hardware and firmware logs for error flags during the event",
    "ai": true,
-   "tokens": 3929
+   "tokens": 4643
   },
   "steps": [
    {
@@ -270,14 +273,21 @@
     "n": 2,
     "title": "Compare Battery current (+ charging)",
     "finding": "Battery current (+ charging): much higher than usual. Typical value 543 mA during the event, against 180 mA in the two weeks before (usual range -147 to 328).",
-    "why": "Compare the high current reading to the two weeks prior to see if it’s anomalous"
+    "why": "Compare average_current during the event to the two weeks prior to see if the spike is anomalous"
    },
    {
     "type": "step",
     "n": 3,
-    "title": "Compare Solar panel current",
-    "finding": "Solar panel current: somewhat higher than usual. Typical value 608 mA during the event, against 334 mA in the two weeks before (usual range 1.22 to 525). It was on in 81% of readings, against 98% before.",
-    "why": "Determine if a solar panel surge (CH1_current) could explain the high charging current"
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 06 Jun 12:00 and 08 Jun 00:00 UTC. The highest level was 4 of 9, on 07 Jun 18:00 UTC, and a storm starts at 5.",
+    "why": "Investigate whether a solar storm occurred around the event, which could cause anomalous charging"
+   },
+   {
+    "type": "step",
+    "n": 4,
+    "title": "Has this happened before?",
+    "finding": "Never before: Battery current (+ charging) had not reached 596 in 251 earlier hours of data.",
+    "why": "Check if the battery current ever reached similar high levels earlier in the mission"
    }
   ],
   "note": "",
