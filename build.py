@@ -45,8 +45,12 @@ def clean(values):
 def pick_forecast_signals(entry, signals):
     if entry.get("forecast"):
         return [k for k in entry["forecast"] if any(s["key"] == k for s in signals)]
-    useful = [s["key"] for s in signals if s["changes"] and not s["counter"] and s["role"] not in ("reset", "sensor_error")]
-    return useful[:CONFIG["forecast_signals"]]
+    useful = [s for s in signals if s["changes"] and not s["counter"] and s["role"] not in ("reset", "sensor_error")]
+    if entry["id"] not in data.PROFILES:  # nobody chose an order: take one of each kind first, so six solar cells do not fill the list
+        seen = {}
+        turn = {s["key"]: seen.update({s["role"]: seen.get(s["role"], 0) + 1}) or seen[s["role"]] for s in useful}
+        useful.sort(key=lambda s: (not s["role"], turn[s["key"]]))
+    return [s["key"] for s in useful[:CONFIG["forecast_signals"]]]
 
 
 def solve(sat, channel, event, step, saved, budget):

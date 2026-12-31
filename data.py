@@ -33,10 +33,13 @@ SKIP = re.compile(r"(ssid|callsign|_call|ctl$|pid$|crc|checksum|header|sync|magi
 ROLES = [
     ("battery_voltage", r"(bat(?!ch)|vb).*(volt|_v\b|_v$|vbat)|vbat|volt.*bat|bus_?volt"),
     ("battery_temp", r"bat(?!ch).*temp|temp.*bat(?!ch)"),
+    ("battery_charge", r"state_?of_?charge|(^|_)soc(_|$)|bat(?!ch).*(percent|level|capacity)"),
+    # Satellites disagree on whether plus means charging, so this is not called battery_current. A person can say so in profiles.json.
+    ("battery_flow", r"bat(?!ch).*(cur|amp)|(cur|amp).*bat(?!ch)"),
     ("solar", r"(solar|panel|sun|pv|spv|charg).*(cur|volt|_i|_v|pow)|(cur|volt).*(solar|panel|pv)"),
     ("heater", r"heat"),
     ("radio", r"(tx|rx|radio|comm|uhf|vhf|rssi).*(cur|temp|pow|pwr|rssi)|rssi"),
-    ("load", r"(cur|current|power|pwr|consum|load)"),
+    ("load", r"(cur|current|power|pwr|consum|(?<!pay)load)"),
     ("temp", r"temp"),
     ("reset", r"(reset|reboot|boot)"),
 ]

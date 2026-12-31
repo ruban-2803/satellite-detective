@@ -224,6 +224,19 @@ def test_live_satellites_build_and_problems_stay_small():
         assert "Could not reach" in page(1)["note"] and page(1)["packets"] == saved
 
 
+def test_real_signal_names_get_the_right_role():
+    for key, role in {"beacon_payload_batt_a_voltage": "battery_voltage", "beacon_payload_batt_a_state_of_charge": "battery_charge", "beacon_payload_batt_a_current": "battery_flow",
+                      "beacon_payload_batt_b_temp": "battery_temp", "beacon_payload_power_consumption": "load", "beacon_payload_mode": "", "psu_pv_in_amp1": "solar",
+                      "solar_cell_input_voltage_x": "solar", "psu_bat_volt": "battery_voltage"}.items():
+        assert data.guess_role(key) == role, (key, data.guess_role(key))
+
+
+def test_forecast_covers_different_parts_of_the_satellite():
+    names = [("v1", "battery_voltage"), ("v2", "battery_voltage"), ("s1", "solar"), ("s2", "solar"), ("s3", "solar"), ("s4", "solar"), ("t1", "temp"), ("x", ""), ("r", "reset")]
+    signals = [{"key": k, "role": r, "changes": True, "counter": False} for k, r in names]
+    assert build.pick_forecast_signals({"id": "1"}, signals) == ["v1", "s1", "t1", "v2", "s2", "s3"]
+
+
 def test_typos_in_settings_are_explained():
     keep, data.ROOT = data.ROOT, TMP
     try:

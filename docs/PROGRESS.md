@@ -17,6 +17,9 @@
 - 570 periods of 2 days. At sensitivity 1.5 the detector raises events for about 11 separate incidents in 207 days, and notices 80% of added faults (3 times the usual spread, one day long). At the old 2.5 it noticed 51%
 - It found two battery drops nobody had pointed out: 7 June (charge 1%) and 25 June 2020 (charge 2%)
 
+## Tested with real packets of live satellites, on a computer
+- 6 to 10 days of packets from SatNOGS Network for GRBBeta, UWE-4, SNUGLITE and CUBEBEL-2, with the real decoder. UWE-4 and SNUGLITE got Chronos-3 forecasts for all 6 signals and no events. The other two need more history
+
 ## Tested with stand-ins only (`python tests.py`)
 - Downloading from a stand-in with the real SatNOGS limits (25 packets a page, 6 requests a minute): 90 days without holes, also after an interruption
 - A live satellite from download to page, broken and mistyped entries, reused cases, a failing forecast, the detective's loop and its fallback to fixed rules
@@ -48,3 +51,4 @@
 | 31 Dec 2026 | Page: bigger touch targets, readable large numbers, and odd signals can be tapped |
 | 31 Dec 2026 | First run of `scout.py` with a real key stopped at a satellite whose packets could not be decoded. Fixed, with a test |
 | 31 Dec 2026 | The Hugging Face token works, but the account has no credit. Added Groq, which has a free plan |
+| 31 Dec 2026 | Real packets showed that "payload" was read as "load", and that solar cells crowded out other signals. Both fixed |
