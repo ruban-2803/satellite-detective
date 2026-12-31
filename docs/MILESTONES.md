@@ -20,7 +20,7 @@ SETUP.md, Part 2.
 
 ## 3. Three live satellites
 SETUP.md, Part 3.
-- [ ] `scout` ran, and I picked 3 satellites that are heard daily
+- [x] `scout` ran, and I picked 3 satellites that are heard daily
 - [ ] All 3 appear on the page and update
 - [ ] The main signals have readable names, units and roles in `profiles.json`
 - [ ] Values were compared with that satellite's own page on dashboard.satnogs.org

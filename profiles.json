@@ -19,5 +19,76 @@
       "CDHS_reset": {"label": "Computer restarts (total)", "unit": "", "role": "reset"},
       "battery_sensor_error": {"label": "Battery sensor errors", "unit": "", "role": "sensor_error"}
     }
+  },
+  "43784": {
+    "signals": {
+      "battery_voltage": {"label": "Battery voltage", "unit": "mV", "role": "battery_voltage"},
+      "battery_current": {"label": "Battery current", "unit": "mA", "role": "battery_flow"},
+      "solar_cell_input_current_x": {"label": "Solar current, X axis", "unit": "mA", "role": "solar"},
+      "solar_cell_input_current_y": {"label": "Solar current, Y axis", "unit": "mA", "role": "solar"},
+      "solar_cell_input_current_z": {"label": "Solar current, Z axis", "unit": "mA", "role": "solar"},
+      "solar_cell_input_voltage_x": {"label": "Solar voltage, X axis", "unit": "mV", "role": "solar"},
+      "solar_cell_input_voltage_y": {"label": "Solar voltage, Y axis", "unit": "mV", "role": "solar"},
+      "solar_cell_input_voltage_z": {"label": "Solar voltage, Z axis", "unit": "mV", "role": "solar"},
+      "power_supply_current_uhf": {"label": "Radio current", "unit": "mA", "role": "radio"},
+      "power_supply_current_gps_up": {"label": "GPS receiver current", "unit": "mA", "role": "load"},
+      "temperature_obc_1": {"label": "Computer temperature 1", "unit": "°C", "role": "temp"},
+      "temperature_obc_2": {"label": "Computer temperature 2", "unit": "°C", "role": "temp"},
+      "temperature_eps_module_1": {"label": "Power board temperature 1", "unit": "°C", "role": "temp"},
+      "temperature_eps_module_2": {"label": "Power board temperature 2", "unit": "°C", "role": "temp"},
+      "temperature_eps_module_3": {"label": "Power board temperature 3", "unit": "°C", "role": "temp"},
+      "temperature_eps_module_4": {"label": "Power board temperature 4", "unit": "°C", "role": "temp"},
+      "temperature_uhf_module_1": {"label": "Radio temperature 1", "unit": "°C", "role": "temp"},
+      "temperature_uhf_module_2": {"label": "Radio temperature 2", "unit": "°C", "role": "temp"},
+      "temperature_solar_panel_plus_x": {"label": "Solar panel temperature, +X side", "unit": "°C", "role": "temp"},
+      "temperature_solar_panel_minus_x": {"label": "Solar panel temperature, −X side", "unit": "°C", "role": "temp"},
+      "temperature_solar_panel_plus_y": {"label": "Solar panel temperature, +Y side", "unit": "°C", "role": "temp"},
+      "temperature_solar_panel_minus_y": {"label": "Solar panel temperature, −Y side", "unit": "°C", "role": "temp"},
+      "temperature_solar_panel_minus_z": {"label": "Solar panel temperature, −Z side", "unit": "°C", "role": "temp"},
+      "measured_angular_rate_roll": {"label": "Spin, roll", "unit": "rad/s", "role": "spin"},
+      "measured_angular_rate_pitch": {"label": "Spin, pitch", "unit": "rad/s", "role": "spin"},
+      "measured_angular_rate_yaw": {"label": "Spin, yaw", "unit": "rad/s", "role": "spin"}
+    }
+  },
+  "43880": {
+    "signals": {
+      "beacon_payload_batt_a_voltage": {"label": "Battery A voltage", "unit": "mV", "role": "battery_voltage"},
+      "beacon_payload_batt_a_state_of_charge": {"label": "Battery A charge", "unit": "%", "role": "battery_charge"},
+      "beacon_payload_batt_a_current": {"label": "Battery A current (+ draining)", "unit": "mA", "role": "battery_flow"},
+      "beacon_payload_batt_a_temp": {"label": "Battery A temperature", "unit": "°C", "role": "battery_temp"},
+      "beacon_payload_batt_b_voltage": {"label": "Battery B voltage", "unit": "mV", "role": "battery_voltage"},
+      "beacon_payload_batt_b_state_of_charge": {"label": "Battery B charge", "unit": "%", "role": "battery_charge"},
+      "beacon_payload_batt_b_current": {"label": "Battery B current (+ draining)", "unit": "mA", "role": "battery_flow"},
+      "beacon_payload_batt_b_temp": {"label": "Battery B temperature", "unit": "°C", "role": "battery_temp"},
+      "beacon_payload_power_consumption": {"label": "Total power use", "unit": "mW", "role": "load"},
+      "beacon_payload_panel_neg_x_temp": {"label": "Solar panel temperature, −X side", "unit": "°C", "role": "temp"},
+      "beacon_payload_panel_pos_y_temp": {"label": "Solar panel temperature, +Y side", "unit": "°C", "role": "temp"},
+      "beacon_payload_panel_pos_z_temp": {"label": "Solar panel temperature, +Z side", "unit": "°C", "role": "temp"},
+      "beacon_payload_panel_neg_z_temp": {"label": "Solar panel temperature, −Z side", "unit": "°C", "role": "temp"}
+    }
+  },
+  "60237": {
+    "signals": {
+      "psu_bat_volt": {"label": "Battery voltage", "unit": "V", "role": "battery_voltage", "scale": 0.00048828125},
+      "psu_bat_amp_charge": {"label": "Battery charging current", "unit": "mA", "role": "battery_current", "scale": 0.48828125},
+      "psu_bat_amp_discharge": {"label": "Battery draining current", "unit": "mA", "role": "battery_flow", "scale": 0.48828125},
+      "psu_bat_temp_kelvin": {"label": "Battery temperature", "unit": "°C", "role": "battery_temp", "scale": 0.0078125, "offset": -273.15},
+      "psu_system_temp_kelvin": {"label": "Power board temperature", "unit": "°C", "role": "temp", "scale": 0.0078125, "offset": -273.15},
+      "psu_pv_in_power1": {"label": "Solar power, input 1", "unit": "W", "role": "solar", "scale": 0.00048828125},
+      "psu_pv_in_power2": {"label": "Solar power, input 2", "unit": "W", "role": "solar", "scale": 0.00048828125},
+      "psu_pv_in_power3": {"label": "Solar power, input 3", "unit": "W", "role": "solar", "scale": 0.00048828125},
+      "psu_pv_in_amp1": {"label": "Solar current, input 1", "unit": "mA", "role": "solar", "scale": 0.48828125},
+      "psu_pv_in_amp2": {"label": "Solar current, input 2", "unit": "mA", "role": "solar", "scale": 0.48828125},
+      "psu_pv_in_amp3": {"label": "Solar current, input 3", "unit": "mA", "role": "solar", "scale": 0.48828125},
+      "psu_pv_in_volt1": {"label": "Solar voltage, input 1", "unit": "V", "role": "solar", "scale": 0.00048828125},
+      "psu_pv_in_volt2": {"label": "Solar voltage, input 2", "unit": "V", "role": "solar", "scale": 0.00048828125},
+      "psu_pv_in_volt3": {"label": "Solar voltage, input 3", "unit": "V", "role": "solar", "scale": 0.00048828125},
+      "uhf_radio_mcu_act_temperature": {"label": "UHF radio processor temperature", "unit": "°C", "role": "temp", "scale": 0.01},
+      "uhf_rf_chip_act_temperature": {"label": "UHF radio chip temperature", "unit": "°C", "role": "temp", "scale": 0.01},
+      "uhf_rf_power_amplifier_act_temperature": {"label": "UHF radio amplifier temperature", "unit": "°C", "role": "temp", "scale": 0.01},
+      "vhf_radio_mcu_act_temperature": {"label": "VHF radio processor temperature", "unit": "°C", "role": "temp", "scale": 0.01},
+      "vhf_rf_chip_act_temperature": {"label": "VHF radio chip temperature", "unit": "°C", "role": "temp", "scale": 0.01},
+      "vhf_rf_power_amplifier_act_temperature": {"label": "VHF radio amplifier temperature", "unit": "°C", "role": "temp", "scale": 0.01}
+    }
   }
 }

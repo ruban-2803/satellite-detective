@@ -240,6 +240,9 @@ def table(sat):
                 if not info:
                     raise DataError("SatNOGS does not list this number as an active satellite that can be decoded.")
                 df = _decode(sat, info["decoders"])
+                for key, p in PROFILES.get(sat, {}).get("signals", {}).items():  # some satellites send coded values, such as volts times 2048
+                    if key in df and ("scale" in p or "offset" in p):
+                        df[key] = df[key] * p.get("scale", 1) + p.get("offset", 0)
             _tables[sat] = df
         return _tables[sat]
 
@@ -252,7 +255,7 @@ def is_counter(s):
 
 
 def signals(sat):
-    """Signals with readable names. Ones that change come first, and counters last."""
+    """Signals with readable names. For live satellites, the ones named in profiles.json come first, then ones that change, and counters last."""
     df, known, out = table(sat), PROFILES.get(sat, {}).get("signals", {}), []
     for key in df.columns:
         s = df[key].dropna()
@@ -264,6 +267,6 @@ def signals(sat):
                     "changes": bool(s.nunique() > 2 or "role" in p), "counter": "role" not in p and is_counter(s),
                     "latest": float(s.iloc[-1]), "latest_at": s.index[-1].isoformat()})
     order = {r: i for i, (r, _) in enumerate(ROLES)}
-    if not known:
-        out.sort(key=lambda s: (not s["changes"], s["counter"], order.get(s["role"], 99), s["label"]))
+    if sat != RECORDED:
+        out.sort(key=lambda s: (s["key"] not in known, not s["changes"], s["counter"], order.get(s["role"], 99), s["label"]))
     return out

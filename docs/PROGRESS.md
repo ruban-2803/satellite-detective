@@ -2,7 +2,7 @@
 
 **Now:** Milestone 1 is online at https://ruban-2803.github.io/satellite-detective/. Left to see: the link on a real phone.
 
-**Waiting for Ruban:** the `GROQ_API_KEY` secret (Milestone 2), a choice of 3 satellites (Milestone 3), marks for past cases (Milestone 4), and the two Telegram secrets (Milestone 5, optional).
+**Waiting for Ruban:** the `GROQ_API_KEY` secret (Milestone 2), marks for past cases (Milestone 4), and the two Telegram secrets (Milestone 5, optional).
 
 ## Tested on the real link
 - The GitHub build and publishing, with the real Chronos-3 model: all 24 Quetzal-1 forecasts came from it
@@ -16,6 +16,11 @@
 ## Measured on the whole Quetzal-1 mission, with the real model
 - 570 periods of 2 days. At sensitivity 1.5 the detector raises events for about 11 separate incidents in 207 days, and notices 80% of added faults (3 times the usual spread, one day long). At the old 2.5 it noticed 51%
 - It found two battery drops nobody had pointed out: 7 June (charge 1%) and 25 June 2020 (charge 2%)
+
+## Live satellites on the real link
+- SNUGLITE, UWE-4 and GRBBeta downloaded with the real key in 12.5 minutes, together with the build. UWE-4 got AI forecasts for all 6 signals at once. The other two had about 4 days of packets and need more
+- Units and conversions come from the SatNOGS decoders and dashboards. GRBBeta sends coded values: battery volts times 2048, and temperatures in kelvin times 128. The conversion of its solar inputs is our own: volts times amps then matches the reported power
+- Not done yet: comparing single values with dashboard.satnogs.org
 
 ## Tested with real packets of live satellites, on a computer
 - 6 to 10 days of packets from SatNOGS Network for GRBBeta, UWE-4, SNUGLITE and CUBEBEL-2, with the real decoder. UWE-4 and SNUGLITE got Chronos-3 forecasts for all 6 signals and no events. The other two need more history
@@ -32,7 +37,6 @@
 - One real packet, the example in the SatNOGS API description, decodes
 
 ## Not tested yet
-- Downloading packets from SatNOGS with a real key
 - The real language model
 - Sending a real Telegram message
 - A real phone
@@ -60,3 +64,4 @@
 | 31 Dec 2026 | `scout.py` ran with a real key: 83 satellites tried in 65 minutes, 25 in the table |
 | 31 Dec 2026 | Added SNUGLITE, UWE-4 and GRBBeta to the watchlist |
 | 31 Dec 2026 | Added solar storms: the level now and NOAA's forecast, a chart, a new check for the detective, and a count of events with and without a storm |
+| 31 Dec 2026 | Readable names, units and conversions for the three live satellites |

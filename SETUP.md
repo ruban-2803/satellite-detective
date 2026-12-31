@@ -75,7 +75,7 @@ Only new events on live satellites send a message.
 
 1. On claude.ai open Projects, New project, and name it `Satellite Detective`.
 2. Choose "Set project instructions" and paste the text from `PROJECT-INSTRUCTIONS.md`.
-3. Add these files to the project's knowledge: every `.md` file, plus `build.py`, `ai.py`, `data.py`, `scout.py`, `score.py`, `notify.py`, `web/index.html`, `web/score.html`, `watchlist.json`, `profiles.json` and both files from `.github/workflows`.
+3. Add these files to the project's knowledge: every `.md` file, plus `build.py`, `ai.py`, `data.py`, `scout.py`, `score.py`, `storms.py`, `notify.py`, `web/index.html`, `web/score.html`, `watchlist.json`, `profiles.json` and both files from `.github/workflows`.
 4. Start a chat with: *"Read MILESTONES.md and PROGRESS.md. What is the next step?"*
 
 Files in the project do not update themselves. After a milestone, replace the ones that changed, always including `PROGRESS.md`.

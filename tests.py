@@ -251,6 +251,19 @@ def test_real_signal_names_get_the_right_role():
         assert data.guess_role(key) == role, (key, data.guess_role(key))
 
 
+def test_names_units_and_conversions_from_the_profile():
+    data.PROFILES["1"] = {"signals": {"batt_temp": {"label": "Battery temperature", "unit": "°C", "role": "battery_temp", "scale": 0.5, "offset": -273.15}}}
+    try:
+        with world({"1": packets(100)}) as (server, clock):
+            data.refresh("1", 90, pages=3)
+            raw = data._decode("1", ["test"])["batt_temp"]
+            assert np.allclose(data.table("1")["batt_temp"], raw * 0.5 - 273.15)
+            first, *others = data.signals("1")
+            assert (first["label"], first["unit"]) == ("Battery temperature", "°C") and others[-1]["key"] == "uptime"
+    finally:
+        del data.PROFILES["1"]
+
+
 def test_forecast_covers_different_parts_of_the_satellite():
     names = [("v1", "battery_voltage"), ("v2", "battery_voltage"), ("s1", "solar"), ("s2", "solar"), ("s3", "solar"), ("s4", "solar"), ("t1", "temp"), ("x", ""), ("r", "reset")]
     signals = [{"key": k, "role": r, "changes": True, "counter": False} for k, r in names]

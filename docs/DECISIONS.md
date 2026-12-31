@@ -22,6 +22,7 @@
 | 31 Dec 2026 | The build job cannot write to the repository. A separate job publishes | The build runs downloaded libraries, so it should not be able to change anything |
 | 31 Dec 2026 | Detective: `openai/gpt-oss-120b` on Groq's free plan | Hugging Face gives free accounts no credit for language models any more, and GitHub Models closed in July 2026. Hugging Face still works when only `HF_TOKEN` is set and the account has credit |
 | 31 Dec 2026 | Live satellites: SNUGLITE, UWE-4 and GRBBeta | Their packets could be decoded in a test with real ones, and they showed useful signals |
+| 31 Dec 2026 | UWE-4's battery current keeps the role `battery_flow`, and its label says "+ draining" | When it is positive, the charge goes down in the next readings. On Quetzal-1 plus means charging |
 | 31 Dec 2026 | Solar storms instead of weather on Earth | We looked at the packet formats of 13 live satellites and found no weather sensors. Storm levels are free, and storms can disturb satellites |
 | 31 Dec 2026 | Storms are an addition. The forecast of the readings stays | The detective finds odd readings by comparing them with that forecast |
 | 31 Dec 2026 | A storm is never named as the cause by the fixed rules | Storms are common: about a quarter of all 2-day periods have one. The same timing can easily be chance |

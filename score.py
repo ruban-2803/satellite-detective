@@ -83,7 +83,7 @@ def measure(page, horizon, sensitivity):
     if pipe is None:
         return {"id": page["id"], "name": page["name"], "why": f"The AI forecast is not in use ({why}).", "signals": []}
     step = next(k for k, h in ai.HOURS.items() if h * 3600 == page["step"])
-    key = f"2|{ai.FORECAST_MODEL}|{step}|{horizon}|{sensitivity}|{page['last'] // 86400}|{','.join(page['forecast'])}"
+    key = f"2|{ai.FORECAST_MODEL}|{step}|{horizon}|{sensitivity}|{page['last'] // 86400}|{[s for s in page['signals'] if s['key'] in page['forecast']]}"
     saved = json.loads(SCORES.read_text()) if SCORES.exists() else {}
     if saved.get(page["id"], {}).get("key") != key:
         info, signals, events = {s["key"]: s for s in page["signals"]}, [], {}

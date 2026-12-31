@@ -13,9 +13,22 @@
       ],
       "open_at": "2020-10-27T12:00"
     },
-    {"id": "43784", "name": "SNUGLITE"},
-    {"id": "43880", "name": "UWE-4"},
-    {"id": "60237", "name": "GRBBeta"}
+    {
+      "id": "43784",
+      "name": "SNUGLITE",
+      "forecast": ["battery_voltage", "battery_current", "solar_cell_input_current_x", "solar_cell_input_current_y", "temperature_eps_module_1", "temperature_obc_1"]
+    },
+    {
+      "id": "43880",
+      "name": "UWE-4",
+      "forecast": ["beacon_payload_batt_a_voltage", "beacon_payload_batt_a_state_of_charge", "beacon_payload_batt_a_current",
+                   "beacon_payload_power_consumption", "beacon_payload_batt_a_temp", "beacon_payload_panel_neg_x_temp"]
+    },
+    {
+      "id": "60237",
+      "name": "GRBBeta",
+      "forecast": ["psu_bat_volt", "psu_bat_amp_charge", "psu_bat_amp_discharge", "psu_pv_in_power2", "psu_bat_temp_kelvin", "psu_system_temp_kelvin"]
+    }
   ],
   "history_days": 90,
   "horizon_hours": 48,

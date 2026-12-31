@@ -17,7 +17,7 @@ The page is plain files. It never talks to SatNOGS, NOAA, Groq or Hugging Face, 
 | File | Job |
 |---|---|
 | `watchlist.json` | **The settings.** Which satellites, how much history, how sensitive |
-| `profiles.json` | Readable names, units and roles for signals |
+| `profiles.json` | Readable names, units and roles for signals. `scale` and `offset` turn coded values into real ones: value × scale + offset |
 | `build.py` | Runs everything and writes `site/` |
 | `data.py` | Downloads, stores and decodes packets |
 | `ai.py` | Forecast, finding events, the detective's checks and loop |
