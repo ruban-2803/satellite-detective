@@ -6,6 +6,7 @@ import pandas as pd
 import data  # first: it reads .env when there is one
 import ai
 import score
+import storms
 
 ROOT, SITE = data.ROOT, data.ROOT / "site"
 KEPT = ROOT / "data" / "cases.json"  # past cases, committed by the GitHub workflow
@@ -62,7 +63,7 @@ def solve(sat, channel, event, step, saved, budget):
             key = k
     old = saved.get(key)
     want_ai = bool(ai.LLM_KEY) and budget["left"] > 0
-    if old and (old["ai"] or not want_ai):
+    if old and (old["ai"] or not want_ai and old.get("rules") == ai.RULES):
         return old
     if want_ai:
         budget["left"] -= 1
@@ -76,7 +77,7 @@ def solve(sat, channel, event, step, saved, budget):
         print(f"  {channel}: the detective used {verdict['tokens']} tokens")
         if any(w in s["text"] for s in steps if s["type"] == "note" for w in ("no credit", "key was refused", "free limit")):
             budget["left"] = 0  # the next case would fail the same way
-    saved[key] = {"ai": verdict["ai"], "by": start["by"] if verdict["ai"] else "Fixed rules, not AI", "verdict": verdict,
+    saved[key] = {"ai": verdict["ai"], "rules": ai.RULES, "by": start["by"] if verdict["ai"] else "Fixed rules, not AI", "verdict": verdict,
                   "steps": [s for s in steps if s["type"] == "step"], "note": next((s["text"] for s in steps if s["type"] == "note"), ""),
                   "actual": float(f"{event['actual']:.4g}"), "expected": float(f"{event['expected']:.4g}")}
     return saved[key]
@@ -156,6 +157,7 @@ def build_satellite(entry, saved, budget, pages):
             }
         moments.append({"at": int(asof.timestamp()), "label": m["label"], "forecasts": forecasts})
 
+    level, measured = storms.on_grid(step, grid), storms.seen()
     opened = [i for i, m in enumerate(entry.get("moments") or []) if m["at"] == entry.get("open_at")]
     daily = df.index.to_series().resample("1D").count()
     return {
@@ -166,6 +168,7 @@ def build_satellite(entry, saved, budget, pages):
         "heard": [int(v > 0) for v in df.index.to_series().resample(step).count().reindex(grid, fill_value=0)],
         "signals": [{k: s[k] for k in ("key", "label", "unit")} for s in signals], "forecast": wanted,
         "values": {s["key"]: clean(ai.grid(df[s["key"]].dropna(), step, grid[0], grid[-1])) for s in signals if df[s["key"]].notna().any()},
+        "storm": clean(level), "storm_ahead": int((grid + pd.Timedelta(hours=hours) <= measured.index[-1] + storms.SLOT).sum()),  # from here on it is NOAA's forecast
         "moments": moments, "open": opened[0] if opened else len(moments) - 1,
     }
 
@@ -178,6 +181,7 @@ def main():
     saved = next((json.loads(p.read_text()) for p in (CASES, KEPT) if p.exists()), {})
     known, scores = set(saved), []
     entries, failed = watched()
+    storm_note = storms.refresh()
     budget, listed = {"left": CONFIG["max_ai_cases_per_run"]}, []
     data.stop_at = time.monotonic() + SATNOGS_MINUTES * 60
     pages = max(3, min(data.MAX_PAGES, SATNOGS_PAGES // max(1, sum(e["id"] != data.RECORDED for e in entries))))
@@ -204,7 +208,7 @@ def main():
             print(f"  not scored: {type(e).__name__}: {e}")
     if not listed:
         sys.exit("No satellite could be built, so the old site stays online.")
-    (out / "data" / "index.json").write_text(json.dumps({"built": int(pd.Timestamp.now("UTC").timestamp()), "satellites": listed, "failed": failed}))
+    (out / "data" / "index.json").write_text(json.dumps({"built": int(pd.Timestamp.now("UTC").timestamp()), "satellites": listed, "failed": failed, "storm": storms.summary(), "storm_note": storm_note}))
     names, (marks, problem) = {s["id"]: s["name"] for s in listed}, read_marks()
     (out / "data" / "score.json").write_text(json.dumps({"forecast": scores, "cases": past_cases(saved, names, marks), "problem": problem}))
     CASES.write_text(json.dumps(saved, indent=1, ensure_ascii=False) + "\n")

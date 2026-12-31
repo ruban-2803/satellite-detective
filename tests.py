@@ -14,6 +14,7 @@ import build
 import notify
 import scout
 import score
+import storms
 
 TMP = Path(tempfile.mkdtemp())
 REAL_NOW = pd.Timestamp.now("UTC").floor("s")
@@ -33,8 +34,8 @@ class Clock:
 
 
 class Reply:
-    def __init__(self, status, body=None, headers=None):
-        self.status_code, self.body, self.headers, self.ok = status, body, headers or {}, status < 400
+    def __init__(self, status, body=None, headers=None, text=""):
+        self.status_code, self.body, self.headers, self.ok, self.text = status, body, headers or {}, status < 400, text
 
     def json(self):
         if self.body is None:
@@ -42,14 +43,28 @@ class Reply:
         return self.body
 
 
+def noaa(now, storms_at=(), ahead=3.67):
+    """NOAA's two answers: a list of the last 30 days, and recent levels with a forecast. Level 2.33, and 4.67 (a storm) at the given times."""
+    now, line = now.tz_localize(None).floor("3h"), "{:%Y %m %d}    10  3 2 2 2 2 2 2 2    12 -1-1-1-1-1-1-1-1    11 " 
+    level = lambda t: 4.67 if t in [pd.Timestamp(s).tz_localize(None).floor("3h") for s in storms_at] else 2.33
+    days = [line.format(d) + "".join(f"{level(t) if t < now else -1:8.2f}" for t in pd.date_range(d, periods=8, freq="3h")) for d in pd.date_range(end=now.floor("1D"), periods=30)]
+    rows = [{"time_tag": t.isoformat(), "kp": level(t) if t <= now else ahead, "observed": "observed" if t < now else "estimated" if t == now else "predicted"}
+            for t in pd.date_range(now - pd.Timedelta(days=7), now + pd.Timedelta(days=3), freq="3h")]
+    return "\n".join([":Product: Daily Geomagnetic Data", "#  Date   A  K-indices", *days]), rows
+
+
 class Satnogs:
-    """Behaves like db.satnogs.org: 25 packets a page, newest first, and a refusal after 6 requests in a minute."""
+    """Behaves like db.satnogs.org: 25 packets a page, newest first, and a refusal after 6 requests in a minute. Also answers for NOAA."""
     def __init__(self, sats):
-        self.sats, self.asked, self.refused, self.down = sats, [], 0, False
+        self.sats, self.asked, self.refused, self.down, self.storms_at = sats, [], 0, False, ()
 
     def get(self, url, params=None, headers=None, timeout=None, allow_redirects=True):
         if self.down:
             raise data.requests.ConnectionError("down")
+        if url.startswith(storms.NOAA):
+            assert not headers, "NOAA needs no key"
+            text, rows = noaa(data.utc_now(), self.storms_at)
+            return Reply(200, rows, text=text)
         if "/satellites/" in url:
             return Reply(200, [{**SAT, "norad_cat_id": int(k), "name": f"Sat {k}"} for k in self.sats]
                          + [{**SAT, "norad_cat_id": 900, "name": "Gone", "status": "re-entered"}, {**SAT, "norad_cat_id": 901, "name": "Violator", "is_frequency_violator": True}])
@@ -212,6 +227,9 @@ def test_live_satellites_build_and_problems_stay_small():
         assert one["live"] and one["moments"][0]["forecasts"]["batt_volt"]["case"]["verdict"]["cause"]
         assert "uptime" not in one["forecast"] and "callsign" not in [s["key"] for s in one["signals"]]
         assert "yet" in page(3)["moments"][0]["forecasts"]["batt_volt"]["problem"]
+        assert index["storm"]["now"] == 2 and index["storm"]["next"] == 4 and index["storm_note"] == ""
+        assert len(one["storm"]) == one["count"] and one["storm"][-1] == 4 and one["storm"][one["storm_ahead"] - 1] == 2
+        assert one["start"] + one["storm_ahead"] * one["step"] == REAL_NOW.floor("3h").timestamp(), "everything before the current 3 hours is measured"
         new = json.loads(build.NEW.read_text())
         assert "One: batt volt read" in notify.message(new)
         build.MARKED.write_text(json.dumps({new[0]["id"]: "False alarm"}))
@@ -222,6 +240,8 @@ def test_live_satellites_build_and_problems_stay_small():
         server.down, saved = True, page(1)["packets"]
         quiet(build.main)
         assert "Could not reach" in page(1)["note"] and page(1)["packets"] == saved
+        index = json.loads((build.SITE / "data" / "index.json").read_text())
+        assert "could not be updated" in index["storm_note"] and index["storm"]["now"] == 2, "saved storm levels must stay usable"
 
 
 def test_real_signal_names_get_the_right_role():
@@ -298,14 +318,63 @@ def test_score_tells_better_from_worse():
         return pd.DataFrame({"low": mid - .01, "mid": mid, "high": mid + .01})
     try:
         ai._predict = oracle
-        good = score.compare(None, series, "3h", 16, 1.5)
+        good, periods = score.compare(None, series, "3h", 16, 1.5)
         ai._predict = lambda *args: oracle(*args, off=5)
-        bad = score.compare(None, series, "3h", 16, 1.5)
+        bad, _ = score.compare(None, series, "3h", 16, 1.5)
     finally:
         ai._predict = real
+    assert len(periods) == good["replays"] and not any(periods.values())
     assert good["result"] == "better" and good["ai"] == 0 and good["ai_in"] == 1
     assert bad["result"] == "worse" and bad["ai_in"] == 0
     assert good["alarm"] == 0 and good["found"] == 1 and bad["alarm"] == 1 and "found" not in bad
+
+
+# ---------- solar storms ----------
+
+def test_storm_levels_are_saved_and_survive_bad_answers():
+    with world({}) as (server, clock):
+        assert storms.summary() is None and len(storms.seen()) == 244 * 8, "only the recorded mission is known"
+        server.storms_at = [REAL_NOW - pd.Timedelta(days=20)]
+        assert storms.refresh() == ""
+        level, now = storms.seen(), REAL_NOW.tz_localize(None).floor("3h")
+        assert level[now - pd.Timedelta(days=20)] == 5 and level.index[-1] == now - storms.SLOT and level.min() >= 0
+        assert storms.ahead().index[0] == now
+        for answer in (Reply(500), Reply(200, []), Reply(200, [{"time_tag": "x"}]), Reply(200, {"error": "x"}), Reply(200)):
+            data.requests.get = lambda *args, **kwargs: answer
+            note, _ = quiet(storms.refresh)
+            assert "could not be updated" in note and storms.seen().equals(level), answer.body
+        data.requests.get, server.now = server.get, server.now + pd.Timedelta(days=40)
+        assert storms.summary() is None, "an old forecast must not be shown as today's level"
+        storms.refresh()
+        assert storms.seen()[now - pd.Timedelta(days=20)] == 5, "NOAA's list covers 30 days, so older ones must stay saved"
+
+
+def test_detective_checks_for_a_storm():
+    def finding(start, end, silent_since=None):
+        case = ai.Case.__new__(ai.Case)
+        start, end = pd.Timestamp(start), pd.Timestamp(end)
+        heard = pd.date_range(start - pd.Timedelta(days=60), end, freq="1h")
+        case.start, case.end, case.df = start, end, pd.DataFrame({"x": 1.0}, index=heard if silent_since is None else heard[(heard < silent_since) | (heard >= start)])
+        return case.storm()
+    with world({}):
+        assert finding("2020-10-25T12:00", "2020-10-26").startswith("No solar storm")
+        text = finding("2020-09-28T06:00", "2020-09-28T18:00")
+        assert text.startswith("There was a solar storm") and "highest level was 6 of 9, on 27 Sep 21:00" in text and "of all periods this long had a storm" in text, text
+        assert finding("2020-09-30T12:00", "2020-09-30T18:00").startswith("No solar storm")
+        assert finding("2020-10-01T12:00", "2020-10-01T18:00", "2020-09-26").startswith("There was"), "a storm during a long silence counts"
+        assert "No storm levels" in finding("2023-01-05", "2023-01-06")
+
+
+def test_storm_link_is_careful_with_small_numbers():
+    storm = [d for d, v in storms.seen()["2020"].resample("1D").max().items() if v >= 5]
+    calm = [d for d, v in storms.seen()["2020"].resample("1D").max().items() if v < 5]
+    assert len(storm) >= 8, storm
+    link = lambda events: score.storm_link({d: d in events for d in storm + calm}, 24)
+    assert link(storm)["result"] == "more" and link(storm)["events"] == len(storm)
+    assert link(storm[:1] + calm[:len(calm) // 8])["result"] == "same"
+    assert link(calm[:50])["result"] == "same" and link([])["result"] == "few"
+    assert score.storm_link({d: True for d in storm[:5] + calm}, 24)["result"] == "few"
+    assert score.storm_link({pd.Timestamp("2023-01-01"): True}, 24)["calm_periods"] == 0
 
 
 # ---------- the detective ----------
@@ -334,7 +403,14 @@ def test_rules_explain_the_june_2020_drop():
     with world({}):
         quiet(build.main)
         case = page("quetzal1")["moments"][0]["forecasts"]["state_charge"]["case"]
+        # A case solved with older rules is looked at again, and one with the current rules is not.
+        saved = json.loads(build.CASES.read_text())
+        for rules, cause in ((1, "charging back up"), (ai.RULES, "Old")):
+            build.CASES.write_text(json.dumps({k: {**c, "rules": rules, "verdict": {**c["verdict"], "cause": "Old"}} for k, c in saved.items()}))
+            quiet(build.main)
+            assert cause in page("quetzal1")["moments"][0]["forecasts"]["state_charge"]["case"]["verdict"]["cause"]
     assert "charging back up" in case["verdict"]["cause"], case["verdict"]
+    assert [s["finding"] for s in case["steps"] if s["title"] == "Was there a solar storm?"][0].startswith("No solar storm")
 
 
 def detective(replies):

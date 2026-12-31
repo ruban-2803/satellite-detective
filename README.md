@@ -15,4 +15,4 @@ A web page that shows satellite readings, what an AI expected them to be, and a 
 | [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUCTIONS.md) | Text to paste into your Claude project |
 | [CLAUDE.md](CLAUDE.md) | Working rules that Claude Code reads by itself |
 
-Mission data: Quetzal-1 CubeSat Team, CC BY-SA 4.0 (see `data/README.md`). Live packets: SatNOGS, CC BY-SA 4.0.
+Mission data: Quetzal-1 CubeSat Team, CC BY-SA 4.0 (see `data/README.md`). Live packets: SatNOGS, CC BY-SA 4.0. Solar storm levels: NOAA Space Weather Prediction Center.

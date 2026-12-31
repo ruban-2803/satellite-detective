@@ -33,6 +33,7 @@ code{font:12.5px ui-monospace,monospace;overflow-wrap:anywhere}
   <a class="back" href="./">Back to the satellites</a>
   <h1>How good is it?</h1>
   <section><h2>The forecast</h2><p class="soft">Past days are replayed without showing them to the forecast. The AI and a simple average guess the same days, and both are compared with what really happened.</p><div id="forecast">Loading</div></section>
+  <section><h2>Solar storms</h2><p class="soft">Do satellites act strangely more often during solar storms? This counts the replays that raised an event, with and without a storm. A difference would be a hint, not proof.</p><ul id="storms"></ul></section>
   <section><h2>The detective</h2><p id="marks"></p><ul id="cases"></ul></section>
 </div>
 <script>
@@ -46,10 +47,15 @@ const row = (left, right, ...kids) => el("li", {}, el("div", {className: "top"},
 fetch("data/score.json", {cache: "no-cache"}).then(r => { if (!r.ok) throw new Error(`error ${r.status}`); return r.json(); }).then(d => {
   $("forecast").replaceChildren(...d.forecast.map(s => {
     const got = s.signals.filter(x => x.result), wins = got.filter(x => x.result === "better").length, losses = got.filter(x => x.result === "worse").length;
-    return el("div", {}, el("h3", {textContent: s.name}), el("p", {textContent: s.why || `The AI (${s.by}) is better for ${wins} of ${many(got.length, "signal")}, and worse for ${losses}.`}), ...alarms(s, got),
+    return el("div", {}, el("h3", {textContent: s.name}), el("p", {textContent: s.why || (got.length ? "" : "There is not enough history to compare yet. Every update adds some.") || `The AI (${s.by}) is better for ${wins} of ${many(got.length, "signal")}, and worse for ${losses}.`}), ...alarms(s, got),
       el("ul", {}, ...s.signals.map(x => row(x.label, RESULT[x.result], ...(x.result ? [`Typical miss: AI ${val(num(x.ai), x.unit)}, simple average ${val(num(x.simple), x.unit)}. Measured on ${many(x.replays, "replay")}.`,
         `Readings inside the likely range: AI ${pct(x.ai_in)}, simple average ${pct(x.simple_in)}. The aim is 80%.`] : [])))));
   }));
+  const measured = d.forecast.filter(s => s.storms);
+  $("storms").replaceChildren(...measured.map(s => { const x = s.storms, days = s.hours / 24;
+    return row(s.name, {more: "More often in storms", same: "No clear difference", few: "Too early to tell"}[x.result],
+      x.periods + x.calm_periods ? `With a storm: ${many(x.periods, "period")} of ${many(days, "day")}, ${x.events} with an event. Without: ${many(x.calm_periods, "period")}, ${x.calm_events} with an event.` : "No replayed days with known storm levels yet."); }));
+  if (!measured.length) $("storms").textContent = "Not measured in the last update.";
   if (!d.forecast.length) $("forecast").textContent = "Not measured in the last update.";
   const n = k => d.cases.filter(c => c.mark === k).length, done = d.cases.filter(c => c.mark).length;
   $("marks").textContent = `${many(d.cases.length, "case")} so far. ` + (done ? `A person checked ${done}: ${n("right")} right, ${n("wrong")} wrong, ${n("unclear")} unclear, ${many(n("false alarm"), "false alarm")}.` : "None has been checked by a person yet, so we cannot say how often it is right.") + (d.problem ? " " + d.problem : "");

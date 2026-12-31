@@ -33,6 +33,9 @@ SETUP.md, Part 3.
 - [ ] False alarms counted, and `sensitivity` tuned per satellite
 - [x] The results shown on a "How good is it?" page
 
+- [ ] Solar storm levels on the page, and the detective checks them
+- [ ] An answer to "do odd readings come more often during solar storms?" (needs at least 8 two-day periods with a storm)
+
 ## 5. It tells me
 - [x] Past cases kept in the repository and listed on the page
 - [ ] A phone message when a new event appears (a Telegram bot, sent from GitHub Actions). The code is ready and needs two secrets, see SETUP.md

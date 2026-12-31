@@ -7,6 +7,7 @@ import pandas as pd
 import requests
 
 import data
+import storms
 
 FORECAST_MODEL = os.getenv("FORECAST_MODEL", "amazon/chronos-3-mini")
 # The detective's language model. Groq has a free plan. Hugging Face needs credit on the account.
@@ -21,6 +22,7 @@ SIMPLE_FACTOR = 2  # the simple average misses by more, so it needs a bigger sur
 MAX_CHECKS = 7
 MAX_MISTAKES = 5  # invalid replies before giving up
 CASE_SECONDS = 300  # a slow model must not hold up the website
+RULES = 2  # raise this when the checks or fixed rules change, so saved cases without AI are looked at again
 HOURS = {"1h": 1, "3h": 3, "6h": 6, "1D": 24}
 _lock = threading.Lock()
 _pipe, _pipe_error = None, ""
@@ -182,12 +184,16 @@ class Case:
                 text += f" Battery sensor error codes in {self.during[key].mean():.0%} of packets, against {self.normal[key].mean():.0%} before (already removed from the readings)."
         return text
 
-    def silence(self, _=None):
+    def longest_silence(self):
+        """When the longest silence in the ten days up to and during the event ended, and how long it was."""
         t = self.df[self.start - pd.Timedelta(days=10):self.end].index
         gaps = pd.Series(t[1:] - t[:-1], index=t[1:])
-        if gaps.empty:
+        return (None, None) if gaps.empty else (gaps.idxmax(), gaps.max())
+
+    def silence(self, _=None):
+        when, longest = self.longest_silence()
+        if when is None:
             return "No earlier contact in the last ten days."
-        when, longest = gaps.idxmax(), gaps.max()
         hours = longest.total_seconds() / 3600
         text = f"Longest silence in the ten days up to and during the event: {num(hours)} hours, ending {when:%d %b %H:%M} UTC."
         # Some satellites are only heard every other day, so compare with this satellite's own silences before that one.
@@ -210,6 +216,28 @@ class Case:
         calm = [self.name(k) for k, z in moved if abs(z) < 1.5][:8]
         return ("Changed most, measured against each signal's usual spread: " + ", ".join(big) + "." if big else "No other signal changed much.") + (" Stayed normal: " + ", ".join(calm) + "." if calm else "")
 
+    def storm(self, _=None):
+        since, level = self.start - pd.Timedelta(days=1), storms.seen()
+        if "unusually long" in self.silence():  # whatever happened may have started while nobody could hear it
+            when, longest = self.longest_silence()
+            since = min(since, when - longest)
+        since = since.floor("3h")
+        during, slots = level[since:self.end], len(pd.date_range(since, self.end, freq=storms.SLOT))
+        if len(during) < slots / 2:
+            return "No storm levels are saved for this time."
+        top, when = during.max(), during.idxmax()
+        text = (f"{'There was a solar storm' if top >= storms.STORM else 'No solar storm'} between {since:%d %b %H:%M} and {self.end:%d %b %H:%M} UTC. "
+                f"The highest level was {top:.0f} of 9, on {when:%d %b %H:%M} UTC, and a storm starts at {storms.STORM}.")
+        if top < storms.STORM:
+            return text
+        # Storms are common, so say how often a stretch of this length has one anyway.
+        past = level[since - pd.Timedelta(days=90):since - pd.Timedelta(seconds=1)]
+        stretches = past.rolling(slots).max().dropna()
+        if len(stretches) < 14 * 8:
+            return text + " There is too little history to say how common that is."
+        return text + (f" In the {round((past.index[-1] - past.index[0]).total_seconds() / 86400)} days before, {(stretches >= storms.STORM).mean():.0%} of all periods this long had a storm. "
+                       "The same timing alone does not prove a link.")
+
     def before(self, _=None):
         e, s = self.event, self.df[self.channel][:self.start].dropna().resample("1h").median().dropna()
         same = s <= e["actual"] if e["actual"] < e["expected"] else s >= e["actual"]
@@ -224,6 +252,7 @@ CHECKS = {
     "silence": ("Was the satellite silent beforehand?", "was there an unusual loss of contact before it?"),
     "scan": ("What else changed?", "rank every other signal by how much it changed"),
     "compare": ("", "compare one signal during the event with the two weeks before (needs \"signal\")"),
+    "storm": ("Was there a solar storm?", "was there a solar storm shortly before or during it, and how common is that?"),
     "before": ("Has this happened before?", "did this signal reach this level earlier in the mission?"),
 }
 
@@ -297,6 +326,8 @@ def rules_verdict(case, done):
         return "Battery ran low and was charging back up", "The battery read low while more current than usual flowed into it, so it was being refilled. The readings do not show what drained it.", "medium"
     if gap:
         return "Something changed during a long silence", "The odd readings start after an unusual loss of contact.", "low"
+    if "There was a solar storm" in done.get("storm", ""):
+        return "Unknown, but there was a solar storm", "None of the built-in rules fits this pattern. A solar storm came shortly before or during it, which can disturb a satellite, but it may be chance.", "low"
     return "Unknown", "None of the built-in rules fits this pattern.", "low"
 
 
@@ -379,11 +410,11 @@ def investigate(sat, channel, event, step):
         yield {"type": "note", "text": note + ". Finishing with fixed rules."}
 
     done = {f[0]: f[2] for f in findings}
-    for check in ("bad_reading", "silence", "scan", "before"):
+    for check in ("bad_reading", "silence", "scan", "storm", "before"):
         if check not in done:
             out = run(check)
             done[check] = out["finding"]
             yield {**out, "why": ""}
     cause, explanation, confidence = rules_verdict(case, done)
     yield {"type": "verdict", "cause": cause, "explanation": explanation, "confidence": confidence, "ai": False, "tokens": tokens,
-           "evidence": [i + 1 for i, f in enumerate(findings) if f[0] in ("bad_reading", "silence", "scan")], "next": ""}
+           "evidence": [i + 1 for i, f in enumerate(findings) if f[0] in ("bad_reading", "silence", "scan") + ("storm",) * ("solar storm" in cause)], "next": ""}

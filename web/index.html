@@ -73,6 +73,7 @@ h2{font-size:19px;font-weight:650;font-stretch:88%;margin:0}
 .card{background:var(--panel);padding:10px 12px 4px;min-width:0}
 .card .top{display:flex;align-items:baseline;gap:8px}
 .card .top b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .sub{margin:0;color:var(--soft);font-size:13.5px}
 .card .val{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
 .card .x{border:0;background:none;color:var(--soft);padding:9px 12px;margin:-8px -10px -8px -4px;font-size:18px;line-height:1}
 .det .lead{margin:8px 0 14px}
@@ -108,6 +109,7 @@ h2{font-size:19px;font-weight:650;font-stretch:88%;margin:0}
     <div class="pick">
       <button id="satBtn" aria-haspopup="true" aria-expanded="false">Loading</button>
       <p class="heard" id="heard"></p>
+      <p class="heard" id="space" hidden></p>
       <div class="menu" id="satMenu" hidden>
         <input id="satFind" type="search" placeholder="Find a satellite" aria-label="Find a satellite">
         <div class="list" id="satList"></div><p id="satNote"></p>
@@ -199,12 +201,19 @@ async function choose(id) {
   if (D.live || !D.moments[S.moment]) S.moment = D.open;
   $("satBtn").textContent = D.name;
   $("heard").textContent = D.live ? `Last heard ${ago(D.last)}, page updated ${ago(index.built)}.${D.note ? " " + D.note + " Showing saved packets." : ""}` : `${D.packets.toLocaleString("en")} packets from a finished mission`;
+  $("space").textContent = space(index.storm, index.storm_note); $("space").hidden = !D.live;
   $("moment").replaceChildren(...D.moments.map((m, i) => new Option(`${day(m.at)}: ${m.label}`, i))); $("momentBox").hidden = D.moments.length < 2;
   $("signal").replaceChildren(...D.forecast.map(k => new Option(signal(k).label, k)));
   $("signal").value = S.signal; $("days").value = S.days;
   for (const x of ["strip", "settings", "key", "tblBox", "more", "det"]) $(x).hidden = false;
-  $("credit").replaceChildren(...(D.live ? ["Packets collected by SatNOGS volunteers, ", el("a", {href: "https://db.satnogs.org", textContent: "db.satnogs.org"}), ", CC BY-SA 4.0. "] : ["Data adapted from ", el("a", {href: "https://github.com/Quetzal-1-CubeSat-Team/quetzal1-telemetry", textContent: "Quetzal-1 CubeSat Team (2022), Quetzal-1 Telemetry"}), ", CC BY-SA 4.0. "]), "Verdicts are guesses from public data, not engineering advice. Times are in UTC.");
+  $("credit").replaceChildren(...(D.live ? ["Packets collected by SatNOGS volunteers, ", el("a", {href: "https://db.satnogs.org", textContent: "db.satnogs.org"}), ", CC BY-SA 4.0. "] : ["Data adapted from ", el("a", {href: "https://github.com/Quetzal-1-CubeSat-Team/quetzal1-telemetry", textContent: "Quetzal-1 CubeSat Team (2022), Quetzal-1 Telemetry"}), ", CC BY-SA 4.0. "]), "Solar storm levels (Kp index) from NOAA's Space Weather Prediction Center. Verdicts are guesses from public data, not engineering advice. Times are in UTC.");
   mission(); draw();
+}
+function space(s, note) {
+  if (!s) return "The solar storm level was not available in the last update.";
+  const now = s.now >= 5 ? `Solar storm: level ${s.now} of 9.` : `No solar storm: level ${s.now} of 9, and a storm starts at 5.`;
+  const next = s.next == null ? "" : s.next >= 5 ? ` NOAA expects level ${s.next} around ${dayTime(s.next_at)} UTC.` : ` NOAA expects ${s.now >= 5 ? "no more storms" : "none"} until ${day(s.until)}.`;
+  return now + next + (note ? " " + note : "");
 }
 function fail(text) { plots.forEach(p => p.destroy()); plots = []; if (!D) $("satBtn").textContent = "Satellite Detective"; $("plot").replaceChildren(el("p", {className: "msg", textContent: text})); }
 $("signal").onchange = e => { S.signal = e.target.value; draw(); };
@@ -264,14 +273,30 @@ function mainChart() {
     bands: [{series: [2, 1], fill: css("--band")}]}, [v.times, v.low, v.high, v.mid, v.later, v.actual], $("plot"));
   $("plot").append(tip); plots.push(u); touch(u); u.root.setAttribute("role", "img"); u.root.setAttribute("aria-label", `${s.label} with forecast. A table follows below.`);
 }
+const shade = u => { const e = V.f.event; if (!e) return; const g = u.ctx, a = u.valToPos(timeAt(e.start), "x", true), b = u.valToPos(timeAt(e.end), "x", true); g.save(); g.globalAlpha = .13; g.fillStyle = css("--odd"); g.fillRect(a, u.bbox.top, Math.max(2, b - a), u.bbox.height); g.restore(); };
+function stormCard() {
+  const cut = (D.storm || []).slice(V.from, V.end + 1), k = D.storm_ahead - V.from; // from k on, it is NOAA's forecast
+  const past = cut.map((x, i) => i < k && (D.live || i <= V.n) ? x : null), next = cut.map((x, i) => i >= k && D.live ? x : null), last = past.findLastIndex(x => x != null);
+  if (last < 0) return;
+  const level = i => past[i] != null ? `${past[i]} of 9` : next[i] != null ? `${next[i]} of 9 forecast` : "Not known", val = el("span", {className: "val", textContent: level(last)}), box = el("div"), ahead = next.some(x => x != null);
+  $("small").append(el("div", {className: "card"}, el("div", {className: "top"}, el("b", {textContent: "Solar storm level"}), val), el("p", {className: "sub", textContent: "A storm starts at 5." + (ahead ? " Blue is NOAA's forecast." : "")}), box));
+  const line = past.slice(); if (ahead && last + 1 < line.length) line[last + 1] = past[last]; // draw the last measured level to the end of its time step
+  const series = color => ({stroke: css(color), width: 1.5, points: {show: false}, paths: uPlot.paths.stepped({align: 1})});
+  const u = new uPlot({width: box.clientWidth, height: 116, tzDate: utcDate, cursor: {sync, points: {show: false}, drag: {x: false, y: false}}, axes: [{...xAxis(), space: 110}, {...yAxis(46, 24), splits: () => [0, 5, 9]}], scales: {y: {range: [0, 9.4]}},
+    hooks: {setCursor: [u => { const i = u.cursor.idx; val.textContent = level(i != null && u.cursor.left >= 0 ? i : last); }],
+      drawClear: [shade], drawAxes: [u => { const g = u.ctx, r = devicePixelRatio, {left, width} = u.bbox, y = Math.round(u.valToPos(5, "y", true)); g.save(); g.strokeStyle = css("--soft"); g.lineWidth = r; g.setLineDash([3 * r, 4 * r]); g.beginPath(); g.moveTo(left, y); g.lineTo(left + width, y); g.stroke(); g.restore(); }]},
+    series: [{}, series("--ink"), series("--blue")]}, [V.times, line, next], box);
+  plots.push(u); touch(u); u.root.setAttribute("role", "img"); u.root.setAttribute("aria-label", `Solar storm level, from 0 to 9. Latest ${level(last)}.`);
+}
 function smallCharts() {
+  stormCard();
   if (!S.others.length) $("small").append(el("p", {className: "msg", style: "padding:6px 0", textContent: "Choose signals to compare them here."}));
   for (const k of S.others.filter(k => k !== S.signal)) { const s = signal(k), d = D.values[k].slice(V.from, V.end + 1).map((x, i) => i <= V.n ? x : null), last = d.findLast(x => x != null), val = el("span", {className: "val", textContent: unit(last, s)});
     const box = el("div"), x = el("button", {className: "x", textContent: "×", onclick: () => { S.others = S.others.filter(o => o !== k); draw(); }}); x.setAttribute("aria-label", "Remove " + s.label);
     $("small").append(el("div", {className: "card"}, el("div", {className: "top"}, el("b", {textContent: s.label, title: s.label}), val, x), box));
     const u = new uPlot({width: box.clientWidth, height: 116, tzDate: utcDate, cursor: {sync, points: {size: 6}, drag: {x: false, y: false}}, axes: [{...xAxis(), space: 110}, yAxis(46, 24)],
       hooks: {setCursor: [u => { const i = u.cursor.idx, on = i != null && u.cursor.left >= 0; val.textContent = on && d[i] == null ? "Not heard" : unit(on ? d[i] : last, s); }],
-        drawClear: [u => { const e = V.f.event; if (!e) return; const g = u.ctx, a = u.valToPos(timeAt(e.start), "x", true), b = u.valToPos(timeAt(e.end), "x", true); g.save(); g.globalAlpha = .13; g.fillStyle = css("--odd"); g.fillRect(a, u.bbox.top, Math.max(2, b - a), u.bbox.height); g.restore(); }]},
+        drawClear: [shade]},
       scales: {y: {range: (_, a, b) => { if (a == null) return [0, 1]; const p = (b - a || Math.abs(b) * .2 || 1) * .1; return [a - p, b + p]; }}}, series: [{}, {stroke: css("--ink"), width: 1.5, points: {show: false}}]}, [V.times, d], box); plots.push(u); touch(u); }
 }
 function table() { if (!$("tblBox").open || !V) return; const rows = V.times.map((t, i) => [t, V.actual[i] ?? V.later[i], V.low[i], V.mid[i], V.high[i]]).filter(r => r[1] != null || r[3] != null).reverse();
