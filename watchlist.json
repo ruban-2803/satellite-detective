@@ -12,7 +12,10 @@
         {"at": "2020-11-21T20:00", "label": "Last day heard"}
       ],
       "open_at": "2020-10-27T12:00"
-    }
+    },
+    {"id": "43784", "name": "SNUGLITE"},
+    {"id": "43880", "name": "UWE-4"},
+    {"id": "60237", "name": "GRBBeta"}
   ],
   "history_days": 90,
   "horizon_hours": 48,
