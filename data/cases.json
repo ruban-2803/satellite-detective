@@ -501,14 +501,14 @@
     "type": "step",
     "n": 2,
     "title": "Was the satellite silent beforehand?",
-    "finding": "Longest silence in the ten days up to and during the event: 7.21 hours, ending 28 Dec 11:35 UTC. There is too little history to say whether that is unusual.",
+    "finding": "Longest silence in the ten days up to and during the event: 7.67 hours, ending 23 Dec 13:49 UTC. There is too little history to say whether that is unusual.",
     "why": ""
    },
    {
     "type": "step",
     "n": 3,
     "title": "What else changed?",
-    "finding": "Changed most, measured against each signal's usual spread: Psu channel 2 status up 20x, Psu channel 3 status up 20x, Psu channel 4 status up 20x, Psu out sys ch amp2 up 19.4x, Psu out sys ch amp3 up 19.2x, Psu bat amp discharge up 18.3x, Psu out sys ch amp4 up 16.4x, Psu out sys ch amp6 up 15.1x. Stayed normal: Psu out sys ch amp5, Vhf actual rssi, Psu bat temp kelvin, Psu system temp kelvin, Vhf digipeater forwarded message count, Vhf value of rssi when carrier detected, Psu pv in volt1, Uhf radio mcu act temperature.",
+    "finding": "Changed most, measured against each signal's usual spread: Psu channel 2 status up 20x, Psu channel 3 status up 20x, Psu channel 4 status up 20x, Psu out sys ch amp2 up 19.4x, Psu out sys ch amp3 up 19.2x, Battery draining current up 18.3x, Psu out sys ch amp4 up 17x, Psu out sys ch amp6 up 15x. Stayed normal: Uhf rx data packets, Psu out sys ch amp5, Vhf rx data packets, Vhf actual rssi, Vhf tx data packets, Solar voltage, input 1, Vhf uptime total, UHF radio chip temperature.",
     "why": ""
    },
    {
@@ -522,15 +522,15 @@
     "type": "step",
     "n": 5,
     "title": "Has this happened before?",
-    "finding": "Never before: Psu bat volt had not reached 16444 in 45 earlier hours of data.",
+    "finding": "Never before: Battery voltage had not reached 8.03 in 74 earlier hours of data.",
     "why": ""
    }
   ],
   "note": "",
-  "actual": 16440.0,
-  "expected": 16720.0
+  "actual": 8.029,
+  "expected": 8.154
  },
- "60237|psu_bat_amp_charge|2026-12-31T00:00:00": {
+ "60237|psu_bat_amp_discharge|2026-12-30T12:00:00": {
   "ai": false,
   "rules": 2,
   "by": "Fixed rules, not AI",
@@ -553,40 +553,40 @@
     "type": "step",
     "n": 1,
     "title": "Is it a bad reading?",
-    "finding": "41 separate readings in the event, with 28 different values. Several readings agree and vary naturally, so this does not look like one bad packet.",
+    "finding": "75 separate readings in the event, with 36 different values. Several readings agree and vary naturally, so this does not look like one bad packet.",
     "why": ""
    },
    {
     "type": "step",
     "n": 2,
     "title": "Was the satellite silent beforehand?",
-    "finding": "Longest silence in the ten days up to and during the event: 7.21 hours, ending 28 Dec 11:35 UTC. There is too little history to say whether that is unusual.",
+    "finding": "Longest silence in the ten days up to and during the event: 7.67 hours, ending 23 Dec 13:49 UTC. There is too little history to say whether that is unusual.",
     "why": ""
    },
    {
     "type": "step",
     "n": 3,
     "title": "What else changed?",
-    "finding": "Changed most, measured against each signal's usual spread: Psu channel 2 status up 20x, Psu channel 3 status up 20x, Psu channel 4 status up 20x, Psu out sys ch amp3 up 18.7x, Psu out sys ch amp4 up 15.5x, Psu out sys ch amp2 up 11.3x, Psu pv in power2 up 10.1x, Psu pv in amp2 up 10.1x. Stayed normal: Psu out sys ch amp5, Psu bat temp kelvin, Vhf value of rssi when carrier detected, Vhf digipeater forwarded message count, Uhf rx data packets, Uhf rf chip act temperature, Uhf rf power amplifier act temperature, Uhf radio mcu act temperature.",
+    "finding": "Changed most, measured against each signal's usual spread: Psu channel 2 status up 20x, Psu channel 3 status up 20x, Psu channel 4 status up 20x, Psu out sys ch amp3 up 17.9x, Psu out sys ch amp4 up 16.4x, Psu out sys ch amp2 up 11.3x, Battery temperature up 3.01x, Vhf digipeater forwarded message count up 2.99x. Stayed normal: Uhf rx data packets, Vhf rx data packets, Solar voltage, input 2, Solar voltage, input 1, Vhf tx data packets, UHF radio chip temperature, Vhf uptime total, UHF radio amplifier temperature.",
     "why": ""
    },
    {
     "type": "step",
     "n": 4,
     "title": "Was there a solar storm?",
-    "finding": "No solar storm between 30 Dec 00:00 and 31 Dec 18:00 UTC. The highest level was 4 of 9, on 30 Dec 00:00 UTC, and a storm starts at 5.",
+    "finding": "No solar storm between 29 Dec 12:00 and 31 Dec 18:00 UTC. The highest level was 4 of 9, on 29 Dec 21:00 UTC, and a storm starts at 5.",
     "why": ""
    },
    {
     "type": "step",
     "n": 5,
     "title": "Has this happened before?",
-    "finding": "Never before: Psu bat amp charge had not reached 1118 in 46 earlier hours of data.",
+    "finding": "Never before: Battery draining current had not reached 494 in 72 earlier hours of data.",
     "why": ""
    }
   ],
   "note": "",
-  "actual": 1118.0,
-  "expected": 10.03
+  "actual": 494.1,
+  "expected": 87.98
  }
 }
