@@ -246,8 +246,17 @@ def test_typos_in_settings_are_explained():
 
 def test_scout_ranks_by_days_heard():
     burst = pd.date_range(end=REAL_NOW, periods=60, freq="10s")  # one busy pass, never heard before
-    with world({"1": packets(100), "2": burst, "3": packets(100, end=REAL_NOW - pd.Timedelta(days=5)), "4": packets(1)}) as (server, clock):
-        _, out = quiet(scout.main)
+    with world({"5": packets(100), "1": packets(100), "2": burst, "3": packets(100, end=REAL_NOW - pd.Timedelta(days=5)), "4": packets(1)}) as (server, clock):
+        real = data._decode
+        def decode(sat, decoders):  # packets arrive, but the decoder cannot read them
+            if sat == "5":
+                raise data.DataError("Received 41 packets, but none could be decoded.")
+            return real(sat, decoders)
+        data._decode = decode
+        try:
+            _, out = quiet(scout.main)
+        finally:
+            data._decode = real
         table = [r.split(" | ") for r in out.splitlines() if r.startswith("| ") and "NORAD" not in r]
         assert {r[0] for r in table} == {"| 1", "| 4"} and table[0][2] == "7", out
         assert "uptime" not in out.lower() and '{ "id": "1", "name": "Sat 1" }' in out and server.refused == 0

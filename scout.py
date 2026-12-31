@@ -38,9 +38,11 @@ def main():
     for s in [s for s in sats if s["live"]][:limit]:
         try:
             days = look(s["id"])
+            print(f"{s['name']}: heard on {days} days", file=sys.stderr, flush=True)  # progress, not part of the table
             tried, limited = tried + 1, 0
             if days < 2:
                 continue
+            useful = [x["label"] for x in data.signals(s["id"]) if x["changes"] and not x["counter"]]
         except data.DataError as e:
             if "key" in str(e) or "reach" in str(e):
                 sys.exit(str(e))
@@ -51,7 +53,6 @@ def main():
             continue
         except Exception:
             continue
-        useful = [x["label"] for x in data.signals(s["id"]) if x["changes"] and not x["counter"]]
         if len(useful) >= 3:
             rows.append((days, len(useful), s["id"], s["name"], ", ".join(useful[:4])))
     print(f"Tried {tried} satellites. The best ones are heard every day and have several useful signals.\n")
