@@ -315,58 +315,51 @@
   "expected": 8.792
  },
  "quetzal1|average_current|2020-10-26T06:00:00": {
-  "ai": false,
+  "ai": true,
   "rules": 4,
-  "by": "Fixed rules, not AI",
+  "by": "gpt-oss-120b",
   "verdict": {
    "type": "verdict",
-   "cause": "Something changed during a long silence",
-   "explanation": "The odd readings start after an unusual loss of contact.",
-   "confidence": "low",
-   "ai": false,
-   "tokens": 0,
+   "cause": "Solar panel over‑current event",
+   "explanation": "The battery current spike coincided with a large increase in solar panel current and a modest rise in spin Z, while battery voltage and charge dropped, matching a real power influx. The solar panel high current has been observed before, confirming it is a genuine condition, not a sensor glitch.",
+   "confidence": "medium",
    "evidence": [
     1,
-    2,
-    3
+    3,
+    4
    ],
-   "next": ""
+   "next": "Check attitude control logs for a maneuver or attitude drift that could have increased panel illumination (e.g., examine gyro_Z trends and ADCS commands).",
+   "ai": true,
+   "tokens": 4766
   },
   "steps": [
    {
     "type": "step",
     "n": 1,
-    "title": "Is it a bad reading?",
-    "finding": "73 separate readings in the event, with 64 different values. Several readings agree and vary naturally, so this does not look like one bad packet. In 37% of packets the battery sensor sent an error code instead of a reading, against 16% before. Those packets are left out, so the readings counted here were sent without an error.",
-    "why": ""
+    "title": "What else changed?",
+    "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Battery charge down by 20, Battery voltage down by 8.41, Solar panel current up by 8.04, Spin, Z axis up by 2.67. Stayed normal: Attitude board temperature, Battery temperature, Spin, Y axis, Spin, X axis, Total power use, Battery health, Heater current, Radio current.",
+    "why": "Check which other signals changed with the battery current spike"
    },
    {
     "type": "step",
     "n": 2,
-    "title": "Was the satellite silent beforehand?",
-    "finding": "Longest silence in the ten days up to and during the event: 141 hours, ending 26 Oct 07:49 UTC. Before that, a silence of 7.32 hours or more came about once a week. That is unusually long: the satellite was not heard at all, so whatever happened may have started then.",
-    "why": ""
+    "title": "Is it a bad reading?",
+    "finding": "73 separate readings in the event, with 64 different values. Several readings agree and vary naturally, so this does not look like one bad packet. In 37% of packets the battery sensor sent an error code instead of a reading, against 16% before. Those packets are left out, so the readings counted here were sent without an error.",
+    "why": "Test if the battery sensor itself is faulty"
    },
    {
     "type": "step",
     "n": 3,
-    "title": "What else changed?",
-    "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Battery charge down by 20, Battery voltage down by 8.41, Solar panel current up by 8.04, Spin, Z axis up by 2.67. Stayed normal: Attitude board temperature, Battery temperature, Spin, Y axis, Spin, X axis, Total power use, Battery health, Heater current, Radio current.",
-    "why": ""
+    "title": "Compare Solar panel current",
+    "finding": "Solar panel current: much higher than usual. Typical value 592 mA during the event, against 206 mA in the two weeks before (usual range 0 to 337). It was on in 88% of readings, against 95% before. In the first quarter of the event it was typically 557 mA, and in the last quarter 607 mA.",
+    "why": "See if the solar panel current increase matches the battery current spike"
    },
    {
     "type": "step",
     "n": 4,
-    "title": "Was there a solar storm?",
-    "finding": "No solar storm between 20 Oct 09:00 and 26 Oct 21:00 UTC. The highest level was 4 of 9, on 21 Oct 06:00 UTC, and a storm starts at 5.",
-    "why": ""
-   },
-   {
-    "type": "step",
-    "n": 5,
     "title": "Has this happened before?",
     "finding": "Seen before: it reached this level in 12 of 2217 earlier hours, on 6 different days, last on 13 Aug 2020.",
-    "why": ""
+    "why": "Determine if this high solar current ever happened before"
    }
   ],
   "note": "",
@@ -374,58 +367,52 @@
   "expected": 132.0
  },
  "quetzal1|CH1_current|2020-10-26T06:00:00": {
-  "ai": false,
+  "ai": true,
   "rules": 4,
-  "by": "Fixed rules, not AI",
+  "by": "gpt-oss-120b",
   "verdict": {
    "type": "verdict",
-   "cause": "Something changed during a long silence",
-   "explanation": "The odd readings start after an unusual loss of contact.",
-   "confidence": "low",
-   "ai": false,
-   "tokens": 0,
+   "cause": "Orientation change increased solar exposure",
+   "explanation": "CH1_current spiked far beyond historical values without a solar storm, and other signals (battery charge, voltage, charging current, and spin Z) changed consistently, indicating a real system-wide effect. The panel has never reached this level before, supporting a transient orientation event.",
+   "confidence": "medium",
    "evidence": [
     1,
     2,
-    3
+    3,
+    4
    ],
-   "next": ""
+   "next": "Review attitude control logs for a maneuver or attitude drift around 26 Oct 2020 06:00 UTC",
+   "ai": true,
+   "tokens": 4637
   },
   "steps": [
    {
     "type": "step",
     "n": 1,
-    "title": "Is it a bad reading?",
-    "finding": "116 separate readings in the event, with 86 different values. Several readings agree and vary naturally, so this does not look like one bad packet. In 37% of packets the battery sensor sent an error code instead of a reading, against 16% before. Those packets are left out, so the readings counted here were sent without an error.",
-    "why": ""
+    "title": "Compare Solar panel current",
+    "finding": "Solar panel current: much higher than usual. Typical value 592 mA during the event, against 206 mA in the two weeks before (usual range 0 to 337). It was on in 88% of readings, against 95% before. In the first quarter of the event it was typically 557 mA, and in the last quarter 607 mA.",
+    "why": "Check if CH1_current was unusually high compared to its normal baseline"
    },
    {
     "type": "step",
     "n": 2,
-    "title": "Was the satellite silent beforehand?",
-    "finding": "Longest silence in the ten days up to and during the event: 141 hours, ending 26 Oct 07:49 UTC. Before that, a silence of 7.32 hours or more came about once a week. That is unusually long: the satellite was not heard at all, so whatever happened may have started then.",
-    "why": ""
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 20 Oct 09:00 and 26 Oct 21:00 UTC. The highest level was 4 of 9, on 21 Oct 06:00 UTC, and a storm starts at 5.",
+    "why": "Determine if a solar storm could have caused the spike in panel current"
    },
    {
     "type": "step",
     "n": 3,
     "title": "What else changed?",
     "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Battery charge down by 20, Battery voltage down by 8.41, Battery current (+ charging) up by 8.01, Spin, Z axis up by 2.67. Stayed normal: Attitude board temperature, Battery temperature, Spin, Y axis, Spin, X axis, Total power use, Battery health, Heater current, Radio current.",
-    "why": ""
+    "why": "See if other signals changed in step with CH1_current to confirm a real system-wide effect"
    },
    {
     "type": "step",
     "n": 4,
-    "title": "Was there a solar storm?",
-    "finding": "No solar storm between 20 Oct 09:00 and 26 Oct 21:00 UTC. The highest level was 4 of 9, on 21 Oct 06:00 UTC, and a storm starts at 5.",
-    "why": ""
-   },
-   {
-    "type": "step",
-    "n": 5,
     "title": "Has this happened before?",
     "finding": "Never before: Solar panel current had not reached 751 in 2460 earlier hours of data.",
-    "why": ""
+    "why": "Check if CH1_current ever reached similar high levels earlier in the mission, indicating a normal orientation‑related peak"
    }
   ],
   "note": "",
