@@ -1,57 +1,51 @@
 {
  "quetzal1|battery_voltage|2020-10-26T06:00:00": {
-  "ai": false,
+  "ai": true,
   "rules": 4,
-  "by": "Fixed rules, not AI",
+  "by": "gpt-oss-120b",
   "verdict": {
    "type": "verdict",
-   "cause": "Battery ran down while the satellite was silent",
-   "explanation": "The first readings after a long silence are already low, so the drain happened while nobody could hear it. The data cannot show what caused it.",
+   "cause": "Transient high power draw",
+   "explanation": "Several other signals changed in a pattern that matches a real voltage sag: heater current rose, battery charge fell, and total power use increased. No solar storm or prior similar event was found, and the sensor error check was not needed because the changes are consistent across multiple measurements.",
    "confidence": "medium",
-   "ai": false,
-   "tokens": 0,
    "evidence": [
     1,
     2,
-    3
+    3,
+    4
    ],
-   "next": ""
+   "next": "Review the timeline of payload and heater operations to pinpoint the exact load that caused the voltage dip",
+   "ai": true,
+   "tokens": 4722
   },
   "steps": [
    {
     "type": "step",
     "n": 1,
-    "title": "Is it a bad reading?",
-    "finding": "291 separate readings in the event, with 36 different values. Several readings agree and vary naturally, so this does not look like one bad packet. In 37% of packets the battery sensor sent an error code instead of a reading, against 16% before. Those packets are left out, so the readings counted here were sent without an error.",
-    "why": ""
+    "title": "Compare Battery voltage",
+    "finding": "Battery voltage: much lower than usual. Typical value 4.02 V during the event, against 4.28 V in the two weeks before (usual range 4.21 to 4.29). In the first quarter of the event it was typically 3.92 V, and in the last quarter 4.08 V.",
+    "why": "Check if battery voltage drop is isolated or part of broader trend"
    },
    {
     "type": "step",
     "n": 2,
-    "title": "Was the satellite silent beforehand?",
-    "finding": "Longest silence in the ten days up to and during the event: 141 hours, ending 26 Oct 07:49 UTC. Before that, a silence of 7.32 hours or more came about once a week. That is unusually long: the satellite was not heard at all, so whatever happened may have started then.",
-    "why": ""
+    "title": "What else changed?",
+    "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Heater current up by 19.8, Battery charge down by 16, Total power use up by 9.62, Solar panel current up by 5.78, Spin, Z axis up by 2.67, Battery current (+ charging) up by 1.97, Attitude board temperature down by 1.8, Battery health down by 1.78. Stayed normal: Spin, Y axis, Spin, X axis, Radio current, Camera current.",
+    "why": "See if other signals changed similarly to battery voltage"
    },
    {
     "type": "step",
     "n": 3,
-    "title": "What else changed?",
-    "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Heater current up by 19.8, Battery charge down by 16, Total power use up by 9.62, Solar panel current up by 5.78, Spin, Z axis up by 2.67, Battery current (+ charging) up by 1.97, Attitude board temperature down by 1.8, Battery health down by 1.78. Stayed normal: Spin, Y axis, Spin, X axis, Radio current, Camera current.",
-    "why": ""
+    "title": "Was there a solar storm?",
+    "finding": "No solar storm between 20 Oct 09:00 and 27 Oct 12:00 UTC. The highest level was 4 of 9, on 21 Oct 06:00 UTC, and a storm starts at 5.",
+    "why": "Determine if a solar storm could have caused the voltage dip and correlated changes"
    },
    {
     "type": "step",
     "n": 4,
-    "title": "Was there a solar storm?",
-    "finding": "No solar storm between 20 Oct 09:00 and 27 Oct 12:00 UTC. The highest level was 4 of 9, on 21 Oct 06:00 UTC, and a storm starts at 5.",
-    "why": ""
-   },
-   {
-    "type": "step",
-    "n": 5,
     "title": "Has this happened before?",
     "finding": "Never before: Battery voltage had not reached 3.77 in 2217 earlier hours of data.",
-    "why": ""
+    "why": "Check if this low‑voltage event has occurred before, to see if it’s a recurring pattern rather than a one‑off fault"
    }
   ],
   "note": "",
@@ -59,58 +53,44 @@
   "expected": 4.239
  },
  "quetzal1|state_charge|2020-10-26T06:00:00": {
-  "ai": false,
+  "ai": true,
   "rules": 4,
-  "by": "Fixed rules, not AI",
+  "by": "gpt-oss-120b",
   "verdict": {
    "type": "verdict",
-   "cause": "Battery ran down while the satellite was silent",
-   "explanation": "The first readings after a long silence are already low, so the drain happened while nobody could hear it. The data cannot show what caused it.",
+   "cause": "Excess heater power draw",
+   "explanation": "The scan shows heater current spiking by ~20 % while other loads also rose and battery voltage fell, matching the sudden charge drop. The battery sensor passed consistency checks, so the low charge reading is real. The pattern points to an unexpected heater activation rather than a sensor glitch or external event.",
    "confidence": "medium",
-   "ai": false,
-   "tokens": 0,
    "evidence": [
     1,
     2,
     3
    ],
-   "next": ""
+   "next": "Check the heater control logs (e.g., heater on/off commands) around 26 Oct 2020 to confirm why the heater was commanded on.",
+   "ai": true,
+   "tokens": 3462
   },
   "steps": [
    {
     "type": "step",
     "n": 1,
-    "title": "Is it a bad reading?",
-    "finding": "309 separate readings in the event, with 45 different values. Several readings agree and vary naturally, so this does not look like one bad packet. In 35% of packets the battery sensor sent an error code instead of a reading, against 16% before. Those packets are left out, so the readings counted here were sent without an error.",
-    "why": ""
+    "title": "Compare Battery charge",
+    "finding": "Battery charge: much lower than usual. Typical value 69 % during the event, against 100 % in the two weeks before (usual range 100 to 100). In the first quarter of the event it was typically 1 %, and in the last quarter 88 %.",
+    "why": "Check if the drop in state_charge is unusual compared to its normal behavior"
    },
    {
     "type": "step",
     "n": 2,
-    "title": "Was the satellite silent beforehand?",
-    "finding": "Longest silence in the ten days up to and during the event: 141 hours, ending 26 Oct 07:49 UTC. Before that, a silence of 7.32 hours or more came about once a week. That is unusually long: the satellite was not heard at all, so whatever happened may have started then.",
-    "why": ""
+    "title": "Is it a bad reading?",
+    "finding": "309 separate readings in the event, with 45 different values. Several readings agree and vary naturally, so this does not look like one bad packet. In 35% of packets the battery sensor sent an error code instead of a reading, against 16% before. Those packets are left out, so the readings counted here were sent without an error.",
+    "why": "Test if the battery sensor gave a faulty reading"
    },
    {
     "type": "step",
     "n": 3,
     "title": "What else changed?",
     "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Heater current up by 19.8, Total power use up by 9.91, Battery voltage down by 6.07, Solar panel current up by 5.97, Battery current (+ charging) up by 2.62, Spin, Z axis up by 2.5, Attitude board temperature down by 2.02, Battery health down by 1.78. Stayed normal: Spin, Y axis, Spin, X axis, Radio current, Camera current.",
-    "why": ""
-   },
-   {
-    "type": "step",
-    "n": 4,
-    "title": "Was there a solar storm?",
-    "finding": "No solar storm between 20 Oct 09:00 and 27 Oct 15:00 UTC. The highest level was 4 of 9, on 21 Oct 06:00 UTC, and a storm starts at 5.",
-    "why": ""
-   },
-   {
-    "type": "step",
-    "n": 5,
-    "title": "Has this happened before?",
-    "finding": "Seen before: it reached this level in 5 of 2217 earlier hours, on 3 different days, last on 21 Jun 2020.",
-    "why": ""
+    "why": "See which other signals changed alongside the charge drop"
    }
   ],
   "note": "",
@@ -290,58 +270,44 @@
   "expected": 208.9
  },
  "quetzal1|EPS_temperature|2020-07-13T18:00:00": {
-  "ai": false,
+  "ai": true,
   "rules": 4,
-  "by": "Fixed rules, not AI",
+  "by": "gpt-oss-120b",
   "verdict": {
    "type": "verdict",
-   "cause": "Battery sensors were failing",
-   "explanation": "Most packets in the event carry battery sensor error codes, so the few remaining readings are hard to trust.",
-   "confidence": "low",
-   "ai": false,
-   "tokens": 0,
+   "cause": "Faulty temperature sensor",
+   "explanation": "The battery temperature rose far above its normal range while all other related signals (voltage, charge, currents) remained stable. The scan shows only the attitude board temperature changed, indicating a real thermal event elsewhere, not affecting the battery. The bad_reading check also showed many error codes, suggesting sensor problems.",
+   "confidence": "high",
    "evidence": [
     1,
     2,
     3
    ],
-   "next": ""
+   "next": "Replace or recalibrate the EPS temperature sensor and verify future readings",
+   "ai": true,
+   "tokens": 3432
   },
   "steps": [
    {
     "type": "step",
     "n": 1,
-    "title": "Is it a bad reading?",
-    "finding": "353 separate readings in the event, with 9 different values. Several readings agree and vary naturally, so this does not look like one bad packet. In 99% of packets the battery sensor sent an error code instead of a reading, against 4% before. Those packets are left out, so the readings counted here were sent without an error.",
-    "why": ""
+    "title": "Compare Battery temperature",
+    "finding": "Battery temperature: much higher than usual. Typical value 25.9 °C during the event, against 5.91 °C in the two weeks before (usual range 2.14 to 15.7). In the first quarter of the event it was typically 24.4 °C, and in the last quarter 25.9 °C.",
+    "why": "Check if EPS_temperature spiked only during the event"
    },
    {
     "type": "step",
     "n": 2,
-    "title": "Was the satellite silent beforehand?",
-    "finding": "Longest silence in the ten days up to and during the event: 7.66 hours, ending 12 Jul 20:50 UTC. Before that, a silence of 9.28 hours or more came about once a week.",
-    "why": ""
+    "title": "Is it a bad reading?",
+    "finding": "353 separate readings in the event, with 9 different values. Several readings agree and vary naturally, so this does not look like one bad packet. In 99% of packets the battery sensor sent an error code instead of a reading, against 4% before. Those packets are left out, so the readings counted here were sent without an error.",
+    "why": "Determine if the temperature reading is a sensor fault"
    },
    {
     "type": "step",
     "n": 3,
     "title": "What else changed?",
     "finding": "Changed most, counted in each signal's own usual spreads (not times as much): Attitude board temperature up by 2.92. Stayed normal: Battery voltage, Battery health, Solar panel current, Radio current, Battery current (+ charging), Total power use, Battery charge, Heater current.",
-    "why": ""
-   },
-   {
-    "type": "step",
-    "n": 4,
-    "title": "Was there a solar storm?",
-    "finding": "No solar storm between 12 Jul 18:00 and 14 Jul 15:00 UTC. The highest level was 4 of 9, on 14 Jul 00:00 UTC, and a storm starts at 5.",
-    "why": ""
-   },
-   {
-    "type": "step",
-    "n": 5,
-    "title": "Has this happened before?",
-    "finding": "Seen before: it reached this level in 21 of 925 earlier hours, on 4 different days, last on 19 May 2020.",
-    "why": ""
+    "why": "See if other signals changed similarly during the event"
    }
   ],
   "note": "",
